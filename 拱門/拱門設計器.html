@@ -68,18 +68,58 @@
   a.home:hover { color: var(--ink); border-color: var(--ink); }
   [hidden] { display: none !important; }
 
+  #sheetHandle, #jump { display: none; }
+
+  /* ───────── 手機版：3D 佔滿畫面，參數放在可以往上拉的底部面板 ───────── */
   @media (max-width: 760px) {
-    #app { display: block; height: auto; }
-    main { height: 56dvh; }
-    aside { border-left: 0; border-top: 1px solid var(--line); padding: 14px 16px 40px; }
-    #tabs { left: 8px; top: 8px; }
-    #viewFlat { padding: 56px 8px 8px; -webkit-overflow-scrolling: touch; }
+    :root { --peek: 62px; }
+    html, body { overflow: hidden; }
+    #app { display: block; height: 100dvh; }
+    main { height: calc(100dvh - var(--peek) - env(safe-area-inset-bottom)); transition: height .28s; }
+    #app.sheet-open main { height: 38dvh; }
+    #tabs { left: 8px; top: calc(8px + env(safe-area-inset-top)); }
+    #tabs button { padding: 9px 14px; }
+    #hud { display: none; }
+    #viewFlat { padding: calc(58px + env(safe-area-inset-top)) 8px 8px; -webkit-overflow-scrolling: touch; }
     #viewFlat svg { min-width: 780px; } /* 裁切圖字太小：保持可讀寬度，在框內左右滑 */
-    #hud { left: 8px; right: 8px; bottom: 8px; font-size: 11px; padding: 5px 8px; line-height: 1.45; background: rgba(11,42,74,.75); }
+
+    aside {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+      height: 62dvh; border-left: 0; border-top: 1px solid var(--line);
+      padding: 0 16px calc(30px + env(safe-area-inset-bottom));
+      transform: translateY(calc(100% - var(--peek) - env(safe-area-inset-bottom)));
+      transition: transform .28s cubic-bezier(.3,.7,.3,1);
+      overscroll-behavior: contain; box-shadow: 0 -6px 18px rgba(0,0,0,.3);
+    }
+    aside:not(.open) { overflow: hidden; }
+    aside.open { transform: none; }
+    #sheetHandle {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      position: sticky; top: 0; z-index: 3; background: var(--panel);
+      height: var(--peek); margin: 0 -16px; padding: 12px 16px 0; cursor: pointer;
+      touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    #sheetHandle::before { content: ""; position: absolute; top: 6px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--line); }
+    #sheetSum { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.35; }
+    #sheetSum b { color: var(--ink); }
+    #sheetSum b.p { color: var(--gold); }
+    #sheetHandle .go { flex: none; background: var(--accent); color: var(--bg); padding: 9px 16px; font-size: 15px; font-weight: 600; }
+    #jump { display: flex; gap: 6px; position: sticky; top: var(--peek); z-index: 2; background: var(--panel);
+            margin: 0 -16px 6px; padding: 8px 16px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+    #jump::-webkit-scrollbar { display: none; }
+    #jump button { flex: 1 0 auto; padding: 8px 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-size: 14px; }
+    a.home { margin-top: 6px; }
+
+    .row { margin-bottom: 16px; }
     .row label.l, .chk, .clr { font-size: 14px; }
-    .rng input[type=number] { font-size: 16px; width: 76px; }
-    .seg button { padding: 11px 0; font-size: 14px; }
-    .btn { padding: 11px 8px; font-size: 14px; }
+    .chk input { width: 22px; height: 22px; }
+    .rng { gap: 10px; }
+    .rng input[type=range] { height: 32px; }
+    .rng input[type=number] { font-size: 16px; width: 76px; padding: 6px 8px; }
+    .seg button { padding: 12px 0; font-size: 14px; }
+    .btn { padding: 12px 8px; font-size: 15px; }
+    .stats, table.t { font-size: 14px; }
+    table.tiers td { padding: 10px 2px; }
   }
 </style>
 <script type="importmap">
@@ -102,30 +142,34 @@
   </main>
 
   <aside>
+    <div id="sheetHandle"><span id="sheetSum"></span><span class="go">調整 ▲</span></div>
+    <nav id="jump">
+      <button data-j="secTiers">方案</button><button data-j="controls">調整</button><button data-j="secStats">結果</button><button data-j="secMats">材料</button><button data-j="secSteps">步驟</button>
+    </nav>
     <a class="home" href="../index.html">‹ 回首頁</a>
     <h1>聖誕拱門控制中心</h1>
     <div class="sub">可以讓人走過去的拱門 · 骨架 + 外皮 · 單位 cm · 價格為台灣粗估</div>
 
-    <div class="sec">
+    <div class="sec" id="secTiers">
       <h2>方案比較（目前尺寸，點一下切換）</h2>
       <table class="t tiers" id="tiers"></table>
     </div>
 
     <div id="controls"></div>
 
-    <div class="sec">
+    <div class="sec" id="secStats">
       <h2>計算結果</h2>
       <div class="stats" id="stats"></div>
       <div id="warns"></div>
     </div>
 
-    <div class="sec">
+    <div class="sec" id="secMats">
       <h2>材料清單與預算</h2>
       <table class="t" id="mats"></table>
       <div class="note">價格是五金行／網購的粗估，買之前再查一次。紙板可以用回收紙箱，就不用花錢。</div>
     </div>
 
-    <div class="sec">
+    <div class="sec" id="secSteps">
       <h2>製作步驟</h2>
       <ol class="steps" id="steps"></ol>
     </div>
@@ -847,6 +891,8 @@ function update() {
   $('steps').innerHTML = steps.map(([t, d, h]) => `<li><b>${t}</b> <small>約 ${h} 小時</small><br>${esc(d)}</li>`).join('')
     + `<li style="list-style:none;margin-left:-20px;color:var(--muted)">合計約 ${hrs} 小時（約 ${Math.ceil(hrs / 4)} 個半天）</li>`;
 
+  // 手機面板摘要
+  $('sheetSum').innerHTML = `<b>${SKINS[S.skin]}</b> · 開口 ${g.W}×${g.H} cm<br>外寬 ${g.outerW.toFixed(0)} × 高 ${g.totalH.toFixed(0)} · <b class="p">NT$${fmt(M.total)}</b>`;
   // HUD
   $('hud').innerHTML = `鋁塑管 ${fr.pipe.n.split('（')[0]} ${LINES[S.lines]} ＋ ${SKINS[S.skin]}<br>外寬 <b>${g.outerW.toFixed(0)}</b> × 總高 <b>${g.totalH.toFixed(0)}</b> cm ｜ 可通過 ${g.W} × ${g.H} ｜ <b>NT$${fmt(M.total)}</b>`;
 
@@ -873,6 +919,31 @@ $('dlSvg').addEventListener('click', () => {
 $('dlPng').addEventListener('click', () => { renderer.render(scene, camera); download('拱門3D.png', renderer.domElement.toDataURL('image/png')); });
 $('resetCam').addEventListener('click', resetCam);
 $('resetAll').addEventListener('click', () => { S = Object.assign({}, DEFAULTS); update(); resetCam(); });
+
+// ───────── 手機版：底部面板 ─────────
+const MOBILE = matchMedia('(max-width: 760px)');
+const aside = document.querySelector('aside'), handle = $('sheetHandle');
+const setSheet = open => {
+  aside.classList.toggle('open', open);
+  $('app').classList.toggle('sheet-open', open);
+  handle.querySelector('.go').textContent = open ? '收起 ▼' : '調整 ▲';
+  if (!open) aside.scrollTop = 0;
+  setTimeout(() => { resize(); resetCam(); }, 300); // 預覽區高度變了，重新取景
+};
+let hy = null, hmoved = false;
+handle.addEventListener('pointerdown', ev => { hy = ev.clientY; hmoved = false; });
+handle.addEventListener('pointermove', ev => {
+  if (hy === null) return;
+  const dy = ev.clientY - hy;
+  if (Math.abs(dy) > 30) { hmoved = true; setSheet(dy < 0); hy = null; } // 往上拉打開、往下拉收起
+});
+handle.addEventListener('pointerup', () => { if (hy !== null && !hmoved) setSheet(!aside.classList.contains('open')); hy = null; });
+document.querySelectorAll('#jump button').forEach(b => b.addEventListener('click', () => {
+  if (!aside.classList.contains('open')) setSheet(true);
+  const el = $(b.dataset.j);
+  aside.scrollTo({ top: el.offsetTop - handle.offsetHeight - $('jump').offsetHeight - 4, behavior: 'smooth' });
+}));
+MOBILE.addEventListener('change', () => { if (!MOBILE.matches) setSheet(false); else { resize(); resetCam(); } });
 
 resize();
 update();
