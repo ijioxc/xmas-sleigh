@@ -1,6 +1,7 @@
-# 只追蹤雪橇設計器網頁
+# 只追蹤設計器網頁
 *
 !.gitignore
 !index.html
 !雪橇設計器.html
+!禮物盒設計器.html
 !README.md
