@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聖誕雪橇設計器 · 手推車＋瓦楞紙</title>
+<style>
+  :root {
+    --bg: #eef0f3; --panel: #ffffff; --ink: #1f2328; --muted: #6b7280; --line: #e3e6ea;
+    --accent: #b3262e; --accent-soft: #fbeaea; --gold: #c8961e; --ok: #1f7a3f;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: var(--ink); background: var(--bg); }
+  #app { display: grid; grid-template-columns: 1fr 380px; height: 100vh; }
+  main { position: relative; overflow: hidden; }
+  #tabs { position: absolute; top: 14px; left: 14px; z-index: 5; display: flex; gap: 4px; background: #fff; padding: 4px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  #tabs button { border: 0; background: transparent; padding: 7px 14px; border-radius: 7px; font-size: 14px; cursor: pointer; color: var(--muted); }
+  #tabs button.on { background: var(--ink); color: #fff; }
+  .view { position: absolute; inset: 0; }
+  #view3d canvas { display: block; }
+  #viewFlat { background: #f7f7f5; }
+  #viewFlat svg { width: 100%; height: 100%; display: block; cursor: grab; }
+  #viewFlat svg:active { cursor: grabbing; }
+  #flatBar { position: absolute; top: 14px; right: 14px; z-index: 5; display: flex; gap: 12px; align-items: center; background: #fff; padding: 6px 10px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); font-size: 12px; color: var(--muted); }
+  .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .lg i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; }
+  #hud { position: absolute; left: 14px; bottom: 14px; z-index: 5; background: rgba(255,255,255,.94); padding: 8px 12px; border-radius: 10px; font-size: 13px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  #hud b { color: var(--accent); }
+  #view3dOpts { position: absolute; right: 14px; top: 14px; z-index: 5; background: #fff; padding: 8px 12px; border-radius: 10px; box-shadow: 0 1px 4px rgba(0,0,0,.08); font-size: 13px; display: grid; gap: 6px; }
+  .doc { overflow: auto; background: #d6d9de; padding: 70px 24px 40px; }
+  .paper { max-width: 860px; margin: 0 auto 24px; background: #fff; border-radius: 6px; padding: 28px 34px; box-shadow: 0 2px 10px rgba(0,0,0,.08); font-size: 14px; line-height: 1.6; }
+  .paper h2 { margin: 0 0 4px; font-size: 20px; }
+  .paper h3 { margin: 22px 0 6px; font-size: 16px; border-left: 4px solid var(--accent); padding-left: 8px; }
+  .paper .sub { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .paper table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 6px 0 12px; }
+  .paper th, .paper td { border: 1px solid var(--line); padding: 4px 8px; text-align: center; }
+  .paper th { background: #f4f5f7; }
+  .paper td.l, .paper th.l { text-align: left; }
+  .day { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+  .day .hd { display: flex; justify-content: space-between; font-weight: 700; }
+  .day .hd span { color: var(--muted); font-weight: 400; font-size: 13px; }
+  .day ol { margin: 6px 0 4px 0; padding-left: 22px; }
+  .day .done { font-size: 13px; color: var(--ok); }
+  .tbl-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 16px 18px 40px; }
+  aside h1 { font-size: 17px; margin: 0 0 2px; }
+  aside .sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .sec { border-top: 1px solid var(--line); padding: 12px 0 6px; }
+  .sec h2 { font-size: 12px; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .row { margin-bottom: 11px; }
+  .row label.l { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .row label.l small { color: var(--muted); }
+  .rng { display: flex; gap: 8px; align-items: center; }
+  .rng input[type=range] { flex: 1; accent-color: var(--accent); }
+  .rng input[type=number] { width: 64px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; text-align: right; }
+  .rng .u { font-size: 12px; color: var(--muted); width: 22px; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .btn { width: 100%; padding: 7px 8px; border: 1px solid var(--line); border-radius: 7px; font-size: 13px; background: #fff; cursor: pointer; text-align: center; }
+  .btn:hover { border-color: var(--ink); }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; font-size: 13px; }
+  .stats b { text-align: right; }
+  table.mini { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.mini td, table.mini th { padding: 4px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  table.mini td.r, table.mini th.r { text-align: right; }
+  table.mini tr.tot td { font-weight: 700; border-top: 2px solid var(--ink); }
+  .warn { font-size: 12.5px; padding: 7px 9px; border-radius: 7px; margin-bottom: 6px; background: var(--accent-soft); color: #7a1218; }
+  .okmsg { font-size: 12.5px; padding: 7px 9px; border-radius: 7px; background: #e8f5ec; color: var(--ok); }
+  .over { color: var(--accent); }
+  @media print {
+    #app { display: block; height: auto; }
+    aside, #tabs, #flatBar, #hud, #view3dOpts { display: none !important; }
+    main { overflow: visible; }
+    .view { position: static; }
+    .doc { padding: 0; background: #fff; overflow: visible; }
+    .paper { box-shadow: none; max-width: none; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <main>
+    <div id="tabs">
+      <button data-v="3d" class="on">立體圖</button>
+      <button data-v="flat">展開圖</button>
+      <button data-v="coord">描版座標</button>
+      <button data-v="steps">材料＋步驟</button>
+    </div>
+
+    <div id="view3d" class="view"></div>
+    <div id="view3dOpts">
+      <label class="chk"><input type="checkbox" id="optPaint" checked> 上色預覽（紅金）</label>
+      <label class="chk"><input type="checkbox" id="optCart" checked> 顯示手推車</label>
+      <label class="chk"><input type="checkbox" id="optRider" checked> 顯示乘坐者</label>
+      <label class="chk"><input type="checkbox" id="optExplode"> 拆開看板件</label>
+    </div>
+    <div id="hud"></div>
+
+    <div id="viewFlat" class="view" hidden>
+      <div id="flatBar">
+        <span class="lg"><i style="border-color:#1f2328"></i>裁切線</span>
+        <span class="lg"><i style="border-color:#1d70b8;border-top-style:dashed"></i>折線</span>
+        <span class="lg"><i style="border-color:#c8961e;border-top-style:dotted"></i>壓痕（彎曲用）</span>
+        <span>單位：cm　滾輪縮放、拖曳移動</span>
+      </div>
+      <div id="flatHost" style="position:absolute;inset:0"></div>
+    </div>
+
+    <div id="viewCoord" class="view doc" hidden></div>
+    <div id="viewSteps" class="view doc" hidden></div>
+  </main>
+
+  <aside>
+    <h1>聖誕雪橇設計器</h1>
+    <div class="sub">改手推車尺寸 → 所有板件、立體圖、展開圖、材料即時重算</div>
+
+    <div class="sec"><h2>手推車（買到後量實際尺寸）</h2><div id="ctlCart"></div></div>
+    <div class="sec"><h2>乘坐者</h2><div id="ctlRider"></div></div>
+    <div class="sec"><h2>雪橇造型</h2><div id="ctlShape"></div></div>
+    <div class="sec"><h2>材料</h2><div id="ctlMat"></div></div>
+
+    <div class="sec"><h2>檢查</h2><div id="warns"></div></div>
+    <div class="sec"><h2>完成尺寸</h2><div class="stats" id="stats"></div></div>
+    <div class="sec"><h2>預算（上限 NT$2,000）</h2><div id="budget"></div></div>
+    <div class="sec">
+      <h2>匯出</h2>
+      <div class="btns">
+        <button class="btn" id="dlSvg">下載展開圖 SVG</button>
+        <button class="btn" id="printDoc">列印座標／步驟</button>
+        <button class="btn" id="resetCam">重設視角</button>
+        <button class="btn" id="resetAll">全部重設</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ───────────────────────── 參數 ─────────────────────────
+const DEF = {
+  PL: 73, PW: 48, PH: 18, HH: 88,          // 手推車
+  RH: 175,                                 // 乘坐者身高
+  SH: 45, NL: 32, NT: 65, GC: 6,           // 造型
+  t: 0.5, sheetW: 90, sheetL: 150, cartPrice: 700, // 材料
+};
+const CTRL = {
+  ctlCart: [
+    ['PL', '平台長', 55, 100, 1, 'cm'],
+    ['PW', '平台寬', 35, 70, 1, 'cm'],
+    ['PH', '平台離地高', 8, 30, 1, 'cm'],
+    ['HH', '推把最高點離地', 60, 110, 1, 'cm'],
+  ],
+  ctlRider: [['RH', '身高', 100, 195, 1, 'cm']],
+  ctlShape: [
+    ['SH', '側板上緣離地', 30, 70, 1, 'cm'],
+    ['NL', '車頭伸出平台外', 15, 60, 1, 'cm'],
+    ['NT', '車頭捲曲最高點', 40, 100, 1, 'cm'],
+    ['GC', '側板離地空隙', 2, 15, 1, 'cm'],
+  ],
+  ctlMat: [
+    ['t', '單層紙板厚度', 0.3, 1.0, 0.1, 'cm'],
+    ['sheetL', '紙箱單片長', 80, 200, 5, 'cm'],
+    ['sheetW', '紙箱單片寬', 50, 120, 5, 'cm'],
+    ['cartPrice', '手推車價格', 300, 1500, 10, '元'],
+  ],
+};
+let S = { ...DEF };
+try { Object.assign(S, JSON.parse(localStorage.getItem('sleigh-v1') || '{}')); } catch {}
+
+function buildControls() {
+  for (const [host, list] of Object.entries(CTRL)) {
+    const el = document.getElementById(host);
+    el.innerHTML = list.map(([k, name, mn, mx, st, u]) => `
+      <div class="row">
+        <label class="l">${name}</label>
+        <div class="rng">
+          <input type="range" min="${mn}" max="${mx}" step="${st}" data-k="${k}" value="${S[k]}">
+          <input type="number" min="${mn}" max="${mx}" step="${st}" data-k="${k}" value="${S[k]}">
+          <span class="u">${u}</span>
+        </div>
+      </div>`).join('');
+  }
+  document.querySelectorAll('aside input[data-k]').forEach(inp => {
+    inp.addEventListener('input', () => {
+      const v = parseFloat(inp.value); if (!isFinite(v)) return;
+      S[inp.dataset.k] = v;
+      document.querySelectorAll(`aside input[data-k="${inp.dataset.k}"]`).forEach(o => { if (o !== inp) o.value = v; });
+      update();
+    });
+  });
+}
+
+// ───────────────────────── 幾何 ─────────────────────────
+const qb = (a, b, c, n) => Array.from({ length: n + 1 }, (_, i) => { const s = i / n, u = 1 - s; return [u*u*a[0] + 2*u*s*b[0] + s*s*c[0], u*u*a[1] + 2*u*s*b[1] + s*s*c[1]]; });
+const cb = (a, b, c, d, n) => Array.from({ length: n + 1 }, (_, i) => { const s = i / n, u = 1 - s; return [0,1].map(j => u*u*u*a[j] + 3*u*u*s*b[j] + 3*u*s*s*c[j] + s*s*s*d[j]); });
+const plen = p => p.slice(1).reduce((s, q, i) => s + Math.hypot(q[0] - p[i][0], q[1] - p[i][1]), 0);
+const r1 = v => Math.round(v * 10) / 10;
+const area = p => Math.abs(p.reduce((s, q, i) => { const n = p[(i + 1) % p.length]; return s + q[0] * n[1] - n[0] * q[1]; }, 0)) / 2;
+const bbox = p => { const xs = p.map(q => q[0]), ys = p.map(q => q[1]); return { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; };
+
+function derive(S) {
+  const G = { ...S };
+  G.T = 2 * S.t;                       // 雙層厚度
+  G.gap = 3;                           // 平台邊到側板內面
+  G.Wi = S.PW + 2 * G.gap;             // 車廂內寬
+  G.Wo = G.Wi + 2 * G.T;               // 外寬
+  G.xR = -4;                           // 側板後緣（推把在 x≈1.5）
+  G.xb = 3;                            // 椅背後面
+  G.Lc = S.PL - G.xb - G.T;            // 座位區長度
+  G.BT = Math.round(S.PH + 0.33 * S.RH);   // 椅背頂（拱頂）
+  G.RT = Math.max(S.SH + 2, G.BT - 4);     // 側板後端高
+  G.NT = Math.max(S.NT, S.SH + 10);
+  const { PL, NL, SH, GC } = S, NT = G.NT, xR = G.xR, TW = 8;
+  const xm = 0.45 * PL;
+
+  // 側板輪廓 (x, z)：從後下角逆時針
+  G.noseOuter = qb([PL + 2, GC], [PL + NL + 4, GC], [PL + NL, NT], 24);
+  const tip = qb([PL + NL, NT], [PL + NL - TW / 2, NT + 4], [PL + NL - TW, NT], 6);
+  const inner = qb([PL + NL - TW, NT], [PL + NL - TW - 4, SH + 4], [PL, SH], 16);
+  const rear = cb([xm, SH], [0.15 * PL, SH], [xR, SH + 0.4 * (G.RT - SH)], [xR, G.RT], 16);
+  G.profile = [[xR, GC], ...G.noseOuter, ...tip.slice(1), ...inner.slice(1), ...rear, ];
+  G.LenTotal = PL + NL + 4 - xR;
+  G.Htotal = Math.max(NT + 2, G.BT);
+
+  // 前彎板 C
+  G.Ccurve = G.noseOuter;
+  G.Clen = plen(G.noseOuter);
+
+  // 滑橇腳 G：底邊＋車頭外弧前 80%
+  const runH = 8;
+  const path = [[xR + 2, GC], ...G.noseOuter.slice(0, 20)];
+  const off = path.map((p, i) => {
+    const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
+    let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1;
+    return [p[0] - dz / L * runH, p[1] + dx / L * runH];
+  });
+  G.runner = [...path, ...off.reverse()];
+  G.runH = runH;
+
+  // 捲曲圓片 H
+  G.curlR = Math.max(6, Math.min(12, NL * 0.3));
+  G.curlC = [PL + NL - TW / 2 - 2, NT - G.curlR + 2];
+
+  // 乘坐者（膝蓋彎起）
+  const seat = S.PH + G.T + 2;                        // 巧拼 2 cm
+  const hip = [G.xb + G.T + 12, seat + 10];
+  const Lsh = 0.30 * S.RH, Lt = 0.245 * S.RH, Ls = 0.246 * S.RH, foot = 0.15 * S.RH;
+  const lean = 10 * Math.PI / 180;
+  const sh = [hip[0] - Math.sin(lean) * Lsh, hip[1] + Math.cos(lean) * Lsh];
+  const head = [sh[0] + 1, sh[1] + 0.10 * S.RH];
+  const ank = [Math.min(S.PL - foot + 6, hip[0] + (Lt + Ls) * 0.85), S.PH + G.T + 8];
+  let d = Math.hypot(ank[0] - hip[0], ank[1] - hip[1]);
+  if (d > Lt + Ls - 0.5) { const k = (Lt + Ls - 0.5) / d; ank[0] = hip[0] + (ank[0] - hip[0]) * k; ank[1] = hip[1] + (ank[1] - hip[1]) * k; d = Lt + Ls - 0.5; }
+  const ax = (Lt * Lt - Ls * Ls + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, Lt * Lt - ax * ax));
+  const ux = (ank[0] - hip[0]) / d, uz = (ank[1] - hip[1]) / d;
+  const knee = [hip[0] + ux * ax - uz * hh, hip[1] + uz * ax + ux * hh];
+  if (knee[1] < hip[1] + uz * ax - 0.01 && hh > 0) { knee[0] = hip[0] + ux * ax + uz * hh; knee[1] = hip[1] + uz * ax - ux * hh; }
+  G.rider = { seat, hip, sh, head, knee, ank, toe: ank[0] + foot - 6, headTop: head[1] + 0.065 * S.RH };
+  G.legNeed = Math.round(0.38 * S.RH);
+
+  G.parts = makeParts(G);
+  return G;
+}
+
+function makeParts(G) {
+  const P = [];
+  const shift = (pts, dx, dy) => pts.map(p => [p[0] - dx, p[1] - dy]);
+  const { xR, GC, Wi, T, PH, BT } = G;
+
+  P.push({ id: 'A', name: '側板（左右）', qty: 2, layers: 2, cut: '共裁 4 片：2 片正面、2 片翻面，兩兩貼成左、右側板',
+    poly: shift(G.profile, xR, GC), extras: [] });
+
+  const L = r1(G.Clen), tab = 2.5;
+  const scores = []; for (let x = 3; x < L - 1; x += 3) scores.push({ t: 'score', a: [x, 0], b: [x, Wi] });
+  P.push({ id: 'C', name: '前彎板', qty: 1, layers: 1, cut: '單層才彎得動；壓痕壓在內面，貼好後外面可再貼一層薄紙',
+    poly: [[0, 0], [2, -tab], [L - 2, -tab], [L, 0], [L, Wi], [L - 2, Wi + tab], [2, Wi + tab], [0, Wi]],
+    extras: [{ t: 'fold', a: [0, 0], b: [L, 0] }, { t: 'fold', a: [0, Wi], b: [L, Wi] }, ...scores] });
+
+  const Hd = BT - PH, arch = 6, n = 20;
+  const top = Array.from({ length: n + 1 }, (_, i) => { const u = Wi - Wi * i / n; return [u, Hd - arch + arch * Math.sin(Math.PI * u / Wi)]; });
+  const holes = [];
+  const tube = G.PW / 2 - 4;
+  for (const u of [Wi / 2 - tube, Wi / 2 + tube]) for (const v of [15, Hd - arch - 12]) for (const du of [-1.5, 1.5]) holes.push({ t: 'hole', c: [u + du, v], r: 0.5 });
+  P.push({ id: 'D', name: '椅背', qty: 1, layers: 2, cut: '8 個小孔＝束帶綁推把的位置；先對準實際推把再打孔',
+    poly: [[0, 0], [Wi, 0], [Wi + tab, 2], [Wi + tab, Hd - arch - 2], ...top, [-tab, Hd - arch - 2], [-tab, 2]],
+    extras: [{ t: 'fold', a: [0, 0], b: [0, Hd - arch] }, { t: 'fold', a: [Wi, 0], b: [Wi, Hd - arch] }, ...holes] });
+
+  P.push({ id: 'E', name: '底板（座位）', qty: 1, layers: 2, cut: '平鋪在推車平台上，人直接坐在上面（加巧拼）',
+    poly: [[0, 0], [r1(G.Lc), 0], [r1(G.Lc), Wi], [0, Wi]], extras: [] });
+
+  P.push({ id: 'F', name: '三角撐', qty: 4, layers: 2, cut: '黏在底板與側板內側的轉角，前後各 2 個',
+    poly: [[0, 0], [15, 0], [0, 15]], extras: [] });
+
+  P.push({ id: 'G', name: '滑橇腳飾條', qty: 2, layers: 1, cut: '貼在側板外面最下緣，噴金色',
+    poly: shift(G.runner, xR, GC), extras: [] });
+
+  const cr = G.curlR;
+  const circ = Array.from({ length: 48 }, (_, i) => [cr + cr * Math.cos(i / 48 * 2 * Math.PI), cr + cr * Math.sin(i / 48 * 2 * Math.PI)]);
+  const spiral = Array.from({ length: 80 }, (_, i) => { const a = i / 79 * 4.2 * Math.PI, r = cr * 0.85 * i / 79; return [cr + r * Math.cos(a), cr + r * Math.sin(a)]; });
+  P.push({ id: 'H', name: '車頭捲曲圓片', qty: 2, layers: 2, cut: '貼在車頭兩側外面，畫上漩渦後噴金',
+    poly: circ, extras: [{ t: 'spiral', pts: spiral }] });
+
+  for (const p of P) { const b = bbox(p.poly); p.w = r1(b.x1 - b.x0); p.h = r1(b.y1 - b.y0); p.area = area(p.poly); }
+  return P;
+}
+
+// ───────────────────────── 3D ─────────────────────────
+const host = document.getElementById('view3d');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+host.appendChild(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#eef0f3');
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(120, 220, 160); scene.add(sun);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(220, 64), new THREE.MeshStandardMaterial({ color: '#dfe2e7' }));
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+const grid = new THREE.GridHelper(400, 40, 0xc5c9d0, 0xd4d7dc); grid.position.y = 0.05; scene.add(grid);
+
+const M = {
+  red: new THREE.MeshStandardMaterial({ color: '#b3262e', roughness: .6, side: THREE.DoubleSide }),
+  redDark: new THREE.MeshStandardMaterial({ color: '#8e1c23', roughness: .6, side: THREE.DoubleSide }),
+  gold: new THREE.MeshStandardMaterial({ color: '#d4a42a', roughness: .35, metalness: .5, side: THREE.DoubleSide }),
+  card: new THREE.MeshStandardMaterial({ color: '#c9a46c', roughness: .9, side: THREE.DoubleSide }),
+  cardDark: new THREE.MeshStandardMaterial({ color: '#b58f58', roughness: .9, side: THREE.DoubleSide }),
+  steel: new THREE.MeshStandardMaterial({ color: '#5b6270', roughness: .4, metalness: .6 }),
+  plat: new THREE.MeshStandardMaterial({ color: '#2f6fb3', roughness: .7 }),
+  tire: new THREE.MeshStandardMaterial({ color: '#222', roughness: .9 }),
+  skin: new THREE.MeshStandardMaterial({ color: '#9aa7b8', roughness: .8, transparent: true, opacity: .75 }),
+  cushion: new THREE.MeshStandardMaterial({ color: '#2e7d4f', roughness: .9 }),
+};
+const edgeMat = new THREE.LineBasicMaterial({ color: '#3a1012', transparent: true, opacity: .35 });
+const root = new THREE.Group(); scene.add(root);
+
+function add(parent, geo, mat, edges = true) {
+  const m = new THREE.Mesh(geo, mat); parent.add(m);
+  if (edges) m.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo, 25), edgeMat));
+  return m;
+}
+function shapeFrom(pts) { const s = new THREE.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); s.closePath(); return s; }
+function capsule(parent, a, b, r, mat) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length();
+  const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.1, L), 6, 12), mat);
+  m.position.copy(A).add(B).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); parent.add(m); return m;
+}
+
+const opt = { paint: true, cart: true, rider: true, explode: false };
+function build3D(G) {
+  root.traverse(o => { if (o.geometry) o.geometry.dispose(); }); root.clear();
+  const body = opt.paint ? M.red : M.card, body2 = opt.paint ? M.redDark : M.cardDark, deco = opt.paint ? M.gold : M.cardDark;
+  const { Wi, T, PL, PW, PH, HH } = G;
+  const e = opt.explode ? 1 : 0;
+
+  // 側板 A
+  const sideGeo = new THREE.ExtrudeGeometry(shapeFrom(G.profile), { depth: T, bevelEnabled: false });
+  for (const sg of [1, -1]) {
+    const m = add(root, sideGeo.clone(), body);
+    m.position.z = sg > 0 ? Wi / 2 + e * 25 : -Wi / 2 - T - e * 25;
+    // 滑橇腳 G
+    const rg = add(root, new THREE.ExtrudeGeometry(shapeFrom(G.runner), { depth: 0.6, bevelEnabled: false }), deco);
+    rg.position.z = sg > 0 ? Wi / 2 + T + e * 40 : -Wi / 2 - T - 0.6 - e * 40;
+    // 捲曲 H
+    const h = add(root, new THREE.CylinderGeometry(G.curlR, G.curlR, T, 40), deco);
+    h.rotation.x = Math.PI / 2;
+    h.position.set(G.curlC[0], G.curlC[1], sg * (Wi / 2 + T + 0.6 + T / 2 + e * 48));
+    const sp = new THREE.Mesh(new THREE.TorusGeometry(G.curlR * 0.55, 0.6, 8, 40, Math.PI * 1.6), body2);
+    sp.position.set(G.curlC[0], G.curlC[1], sg * (Wi / 2 + 2 * T + 0.8 + e * 48)); root.add(sp);
+  }
+
+  // 前彎板 C（沿車頭外弧）
+  const c = G.Ccurve, pos = [], idx = [];
+  c.forEach(p => { pos.push(p[0], p[1], -Wi / 2, p[0], p[1], Wi / 2); });
+  for (let i = 0; i < c.length - 1; i++) { const a = 2 * i; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); cg.setIndex(idx); cg.computeVertexNormals();
+  const cm = add(root, cg, body2); cm.position.x = e * 30;
+
+  // 椅背 D
+  const Hd = G.BT - PH, arch = 6;
+  const dpts = [[-Wi / 2, 0], [Wi / 2, 0], ...Array.from({ length: 21 }, (_, i) => { const u = Wi / 2 - Wi * i / 20; return [u, Hd - arch + arch * Math.cos(Math.PI * u / Wi)]; })];
+  const dm = add(root, new THREE.ExtrudeGeometry(shapeFrom(dpts), { depth: T, bevelEnabled: false }), body);
+  dm.rotation.y = Math.PI / 2; dm.position.set(G.xb - e * 30, PH, 0);
+
+  // 底板 E ＋ 巧拼
+  const em = add(root, new THREE.BoxGeometry(G.Lc, T, Wi), opt.paint ? M.card : M.cardDark);
+  em.position.set(G.xb + T + G.Lc / 2, PH + T / 2 + e * 12, 0);
+  const cu = add(root, new THREE.BoxGeometry(32, 2, Math.min(32, Wi - 4)), M.cushion, false);
+  cu.position.set(G.xb + T + 17, PH + T + 1 + e * 14, 0);
+
+  // 手推車
+  if (opt.cart) {
+    const cart = new THREE.Group(); root.add(cart);
+    const pl = add(cart, new THREE.BoxGeometry(PL, 3, PW), M.plat, false); pl.position.set(PL / 2, PH - 1.5, 0);
+    const wr = Math.max(3, (PH - 5) / 2);
+    for (const x of [8, PL - 8]) for (const z of [-(PW / 2 - 6), PW / 2 - 6]) {
+      const w = add(cart, new THREE.CylinderGeometry(wr, wr, 3, 24), M.tire, false); w.rotation.x = Math.PI / 2; w.position.set(x, wr, z);
+      const br = add(cart, new THREE.BoxGeometry(2, PH - 3 - wr, 4), M.steel, false); br.position.set(x, wr + (PH - 3 - wr) / 2, z);
+    }
+    const tube = PW / 2 - 4;
+    for (const z of [-tube, tube]) capsule(cart, [1.5, PH, z], [1.5, HH - 2, z], 1.2, M.steel);
+    capsule(cart, [1.5, HH - 2, -tube], [1.5, HH - 2, tube], 1.3, M.steel);
+  }
+
+  // 乘坐者
+  if (opt.rider) {
+    const R = G.rider, man = new THREE.Group(); root.add(man);
+    const z = 9, r = G.RH / 175;
+    capsule(man, [R.hip[0], R.hip[1], 0], [R.sh[0], R.sh[1], 0], 13 * r, M.skin);
+    const hd = new THREE.Mesh(new THREE.SphereGeometry(10.5 * r, 20, 16), M.skin); hd.position.set(R.head[0], R.head[1], 0); man.add(hd);
+    for (const s of [-z, z]) {
+      capsule(man, [R.hip[0], R.hip[1], s], [R.knee[0], R.knee[1], s], 6.5 * r, M.skin);
+      capsule(man, [R.knee[0], R.knee[1], s], [R.ank[0], R.ank[1], s], 5 * r, M.skin);
+      capsule(man, [R.ank[0] - 2, R.ank[1] - 4, s], [R.toe, R.ank[1] - 5, s], 4 * r, M.skin);
+      capsule(man, [R.sh[0], R.sh[1] - 4, s * 2], [R.knee[0] - 8, R.knee[1] + 4, s * 1.6], 4 * r, M.skin);
+    }
+  }
+}
+function fitCamera(G) {
+  const cx = G.PL / 2 + 10;
+  camera.position.set(cx + G.LenTotal * 1.5, G.Htotal * 2.2, G.LenTotal * 2.3);
+  controls.target.set(cx, G.Htotal * 0.45, 0); controls.update();
+}
+function resize() {
+  const r = host.getBoundingClientRect(); if (!r.width) return;
+  renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(host);
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+// ───────────────────────── 展開圖 ─────────────────────────
+const flatHost = document.getElementById('flatHost');
+let vb = null, flatSvgStr = '';
+const f1 = v => (Math.round(v * 10) / 10).toString();
+
+function dimH(x0, x1, y, label, below = true) {
+  const o = below ? 7 : -7, yy = y + o;
+  return `<g class="dim"><line x1="${x0}" y1="${y}" x2="${x0}" y2="${yy + (below ? 1.5 : -1.5)}"/><line x1="${x1}" y1="${y}" x2="${x1}" y2="${yy + (below ? 1.5 : -1.5)}"/>
+  <line x1="${x0}" y1="${yy}" x2="${x1}" y2="${yy}" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <text x="${(x0 + x1) / 2}" y="${yy + (below ? 5 : -2)}" text-anchor="middle">${label}</text></g>`;
+}
+function dimV(x, y0, y1, label) {
+  const xx = x + 7;
+  return `<g class="dim"><line x1="${x}" y1="${y0}" x2="${xx + 1.5}" y2="${y0}"/><line x1="${x}" y1="${y1}" x2="${xx + 1.5}" y2="${y1}"/>
+  <line x1="${xx}" y1="${y0}" x2="${xx}" y2="${y1}" marker-start="url(#ar)" marker-end="url(#ar)"/>
+  <text x="${xx + 2}" y="${(y0 + y1) / 2 + 1.5}" text-anchor="start">${label}</text></g>`;
+}
+function partSvg(p, ox, oy) {
+  const b = bbox(p.poly), H = b.y1 - b.y0;
+  const X = q => (ox + q[0] - b.x0).toFixed(2), Y = q => (oy + H - (q[1] - b.y0)).toFixed(2);
+  const path = pts => pts.map((q, i) => `${i ? 'L' : 'M'}${X(q)} ${Y(q)}`).join(' ');
+  let s = `<path d="${path(p.poly)} Z" class="cut"/>`;
+  for (const e of p.extras) {
+    if (e.t === 'fold') s += `<line x1="${X(e.a)}" y1="${Y(e.a)}" x2="${X(e.b)}" y2="${Y(e.b)}" class="fold"/>`;
+    if (e.t === 'score') s += `<line x1="${X(e.a)}" y1="${Y(e.a)}" x2="${X(e.b)}" y2="${Y(e.b)}" class="score"/>`;
+    if (e.t === 'hole') s += `<circle cx="${X(e.c)}" cy="${Y(e.c)}" r="${e.r}" class="cut"/>`;
+    if (e.t === 'spiral') s += `<path d="${path(e.pts)}" class="score"/>`;
+  }
+  const cx = ox + (b.x1 - b.x0) / 2;
+  s += `<text x="${ox + (b.x1 - b.x0) * (p.id === 'A' ? 0.3 : 0.5)}" y="${oy + H / 2 + (p.id === 'A' ? 6 : 0)}" text-anchor="middle" class="lab">${p.id}</text>`;
+  s += `<text x="${cx}" y="${oy - 9}" text-anchor="middle" class="nm">${p.id}　${p.name}　×${p.qty}（${p.layers} 層）</text>`;
+  s += dimH(ox, ox + (b.x1 - b.x0), oy + H, `${f1(p.w)}`);
+  s += dimV(ox + (b.x1 - b.x0), oy, oy + H, `${f1(p.h)}`);
+  return s;
+}
+function renderFlat(G) {
+  const order = ['A', 'G', 'C', 'D', 'E', 'F', 'H'];
+  const parts = order.map(id => G.parts.find(p => p.id === id));
+  const gapX = 34, gapY = 40, maxW = Math.max(260, G.LenTotal + 30);
+  let x = 0, y = 0, rowH = 0, body = '';
+  for (const p of parts) {
+    const slot = Math.max(p.w, (p.name.length + 10) * 4.2 - 20);
+    if (x > 0 && x + slot > maxW) { x = 0; y += rowH + gapY; rowH = 0; }
+    body += partSvg(p, x + (slot - p.w) / 2, y + 14); x += slot + gapX; rowH = Math.max(rowH, p.h + 14);
+  }
+  const W = maxW + 30, Ht = y + rowH + 30;
+  // 10 cm 方格
+  let gridS = '';
+  for (let gx = -20; gx <= W; gx += 10) gridS += `<line x1="${gx}" y1="-30" x2="${gx}" y2="${Ht}" class="g"/>`;
+  for (let gy = -30; gy <= Ht; gy += 10) gridS += `<line x1="-20" y1="${gy}" x2="${W}" y2="${gy}" class="g"/>`;
+  flatSvgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -30 ${W + 20} ${Ht + 30}" width="${W + 20}cm" height="${Ht + 30}cm" font-family="PingFang TC, Noto Sans TC, sans-serif">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 1 L10 5 L0 9 z" fill="#6b7280"/></marker></defs>
+  <style>.g{stroke:#e6e6e2;stroke-width:.25}.cut{fill:#f3e3c7;fill-opacity:.55;stroke:#1f2328;stroke-width:.45}.fold{stroke:#1d70b8;stroke-width:.4;stroke-dasharray:2 1.2}.score{fill:none;stroke:#c8961e;stroke-width:.3;stroke-dasharray:.6 .8}.dim line{stroke:#6b7280;stroke-width:.25}.dim text{font-size:3.6px;fill:#374151}.lab{font-size:16px;fill:#b3262e;fill-opacity:.35;font-weight:700}.nm{font-size:4.2px;fill:#1f2328;font-weight:700}</style>
+  ${gridS}${body}</svg>`;
+  flatHost.innerHTML = flatSvgStr;
+  if (!vb) fitFlat();
+  applyVb();
+}
+function fitFlat() { const s = flatHost.querySelector('svg'); if (!s) return; const v = s.viewBox.baseVal; vb = { x: v.x, y: v.y, w: v.width, h: v.height }; }
+function applyVb() { const s = flatHost.querySelector('svg'); if (s && vb) { s.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`); s.removeAttribute('width'); s.removeAttribute('height'); } }
+flatHost.addEventListener('wheel', ev => {
+  ev.preventDefault(); if (!vb) return;
+  const r = flatHost.getBoundingClientRect(), k = ev.deltaY > 0 ? 1.12 : 1 / 1.12;
+  const sc = Math.max(vb.w / r.width, vb.h / r.height);
+  const mx = vb.x + (ev.clientX - r.left - (r.width - vb.w / sc) / 2) * sc, my = vb.y + (ev.clientY - r.top - (r.height - vb.h / sc) / 2) * sc;
+  vb = { x: mx - (mx - vb.x) * k, y: my - (my - vb.y) * k, w: vb.w * k, h: vb.h * k }; applyVb();
+}, { passive: false });
+let drag = null;
+flatHost.addEventListener('pointerdown', ev => { drag = [ev.clientX, ev.clientY]; });
+addEventListener('pointerup', () => drag = null);
+addEventListener('pointermove', ev => {
+  if (!drag || !vb) return; const r = flatHost.getBoundingClientRect(), sc = Math.max(vb.w / r.width, vb.h / r.height);
+  vb.x -= (ev.clientX - drag[0]) * sc; vb.y -= (ev.clientY - drag[1]) * sc; drag = [ev.clientX, ev.clientY]; applyVb();
+});
+
+// ───────────────────────── 描版座標 ─────────────────────────
+function stations(poly, step) {
+  const b = bbox(poly), rows = [];
+  for (let x = 0; x <= b.x1 + 1e-6; x += step) {
+    const ys = [];
+    poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length];
+      if ((p[0] - x) * (q[0] - x) <= 0 && p[0] !== q[0]) ys.push(p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0])); });
+    if (ys.length) rows.push([x, Math.min(...ys), Math.max(...ys)]);
+  }
+  const last = poly.reduce((m, p) => p[0] > m[0] ? p : m);
+  if (rows.length && last[0] - rows[rows.length - 1][0] > 1) rows.push([last[0], last[1], last[1]]);
+  return rows;
+}
+function tableRows(rows) {
+  return rows.map(r => `<tr><td>${f1(r[0])}</td><td>${f1(r[1])}</td><td>${f1(r[2])}</td></tr>`).join('');
+}
+function renderCoord(G) {
+  const A = G.parts.find(p => p.id === 'A'), Gp = G.parts.find(p => p.id === 'G'), D = G.parts.find(p => p.id === 'D'), C = G.parts.find(p => p.id === 'C');
+  const sa = stations(A.poly, 5), sg = stations(Gp.poly, 10);
+  const half = Math.ceil(sa.length / 2);
+  const Hd = G.BT - G.PH;
+  const archRows = []; for (let u = 0; u <= G.Wi + 1e-6; u += 5) archRows.push([u, Hd - 6 + 6 * Math.sin(Math.PI * u / G.Wi)]);
+  document.getElementById('viewCoord').innerHTML = `
+  <div class="paper">
+    <h2>描版座標表</h2>
+    <div class="sub">把紙板放平，沿<b>底邊</b>畫一條直線當基準，從<b>後緣</b>開始每 5 cm 往上量，點出「下緣」「上緣」，再用手把點連成順的曲線。</div>
+    <h3>A 側板（共裁 4 片）—— 外框 ${A.w} × ${A.h} cm</h3>
+    <div class="sub">x＝從後緣（推把那側）往車頭量；下緣／上緣＝從底邊往上量。車頭段下緣會往上翹，那是前彎板 C 要貼的弧。</div>
+    <div class="tbl-wrap">
+      <table><tr><th>x</th><th>下緣</th><th>上緣</th></tr>${tableRows(sa.slice(0, half))}</table>
+      <table><tr><th>x</th><th>下緣</th><th>上緣</th></tr>${tableRows(sa.slice(half))}</table>
+    </div>
+    <h3>G 滑橇腳飾條（2 片）—— 外框 ${Gp.w} × ${Gp.h} cm</h3>
+    <div class="sub">最快的做法：側板 A 裁好後直接放在紙板上，沿下緣與車頭弧描下來，再往內平行畫 ${G.runH} cm。下表用來核對。</div>
+    <table><tr><th>x</th><th>下緣</th><th>上緣</th></tr>${tableRows(sg)}</table>
+    <h3>C 前彎板 —— ${C.w} × ${r1(G.Wi)} cm（不含黏貼邊）</h3>
+    <div class="sub">長邊兩側各留 2.5 cm 黏貼邊，往內折後黏在側板內面。每 3 cm 用原子筆＋鐵尺壓一道痕，沿痕慢慢彎。<b>瓦楞的楞條方向要跟壓痕平行</b>才彎得順。</div>
+    <h3>D 椅背 —— 寬 ${r1(G.Wi)} cm，兩側高 ${r1(Hd - 6)} cm，中間拱頂 ${r1(Hd)} cm</h3>
+    <div class="sub">拱形頂邊：從左邊開始每 5 cm 量高度。</div>
+    <table><tr>${archRows.map(r => `<th>${f1(r[0])}</th>`).join('')}</tr><tr>${archRows.map(r => `<td>${f1(r[1])}</td>`).join('')}</tr></table>
+    <h3>其他</h3>
+    <table>
+      <tr><th class="l">板件</th><th>尺寸</th><th>數量</th><th class="l">備註</th></tr>
+      ${G.parts.filter(p => 'EFH'.includes(p.id)).map(p => `<tr><td class="l">${p.id} ${p.name}</td><td>${p.w} × ${p.h}</td><td>${p.qty} × ${p.layers} 層</td><td class="l">${p.cut}</td></tr>`).join('')}
+    </table>
+  </div>`;
+}
+
+// ───────────────────────── 材料＋預算＋步驟 ─────────────────────────
+function costs(G) {
+  const cutArea = G.parts.reduce((s, p) => s + p.area * p.qty * p.layers, 0) / 1e4;   // m²
+  const lamArea = G.parts.filter(p => p.layers > 1).reduce((s, p) => s + p.area * p.qty, 0) / 1e4;
+  const sheetA = S.sheetL * S.sheetW / 1e4;
+  const A = G.parts.find(p => p.id === 'A'), D = G.parts.find(p => p.id === 'D'), C = G.parts.find(p => p.id === 'C');
+  // 側板 A 最大，先算它要佔幾片紙箱，其餘板件用面積估（含 30% 損耗）
+  const fit = (w, h) => Math.floor(S.sheetL / w) * Math.floor(S.sheetW / h);
+  const perSheet = Math.max(1, fit(A.w, A.h), fit(A.h, A.w));
+  const aSheets = Math.ceil(A.qty * A.layers / perSheet);
+  const restArea = G.parts.filter(p => p.id !== 'A').reduce((s, p) => s + p.area * p.qty * p.layers, 0) / 1e4;
+  const sheets = aSheets + Math.ceil(restArea * 1.3 / sheetA);
+  const paintArea = (A.area * 4 + D.area * 2 + C.area) / 1e4;       // 側板內外、椅背前後、前彎板外
+  const redL = paintArea * 2 / 6;                                    // 2 層，6 m²/L
+  const redCans = Math.max(1, Math.ceil(redL - 0.05));
+  const goldArea = G.parts.filter(p => 'GH'.includes(p.id)).reduce((s, p) => s + p.area * p.qty, 0) / 1e4;
+  const goldCans = Math.max(1, Math.ceil(goldArea * 2 / 1.2));
+  const glueKg = lamArea * 0.15; const glueBottles = Math.max(1, Math.ceil(glueKg / 0.5));
+  const items = [
+    ['手推車（載重 ≥150 kg）', 1, S.cartPrice],
+    [`瓦楞紙板（約 ${sheets} 片 ${S.sheetL}×${S.sheetW}，回收大紙箱）`, sheets, 0],
+    ['熱熔膠槍＋膠條 30 支', 1, 200],
+    [`白膠 500g（貼合 ${r1(lamArea)} m²）`, glueBottles, 80 * glueBottles],
+    ['美工刀＋刀片＋鐵尺', 1, 100],
+    ['綁帶 2 條、束帶 1 包、魔鬼氈', 1, 120],
+    [`紅色水性漆 1L（需 ${r1(redL)} L）`, redCans, 250 * redCans],
+    [`金色噴漆（需 ${goldCans} 罐）`, goldCans, 130 * goldCans],
+    ['電池式 LED 燈串、金蔥條', 1, 150],
+    ['巧拼坐墊', 1, 50],
+    ['預備金', 1, 100],
+  ];
+  const total = items.reduce((s, i) => s + i[2], 0);
+  return { cutArea, sheets, sheetA, paintArea, redL, items, total };
+}
+function renderBudget(G, K) {
+  document.getElementById('budget').innerHTML = `
+  <table class="mini">
+    ${K.items.map(i => `<tr><td>${i[0]}</td><td class="r">${i[2] ? i[2].toLocaleString() : '0'}</td></tr>`).join('')}
+    <tr class="tot"><td>合計</td><td class="r ${K.total > 2000 ? 'over' : ''}">${K.total.toLocaleString()}</td></tr>
+  </table>
+  <div style="font-size:12px;color:var(--muted);margin-top:6px">${K.total > 2000 ? `<span class="over">超支 ${K.total - 2000} 元</span>。依序砍：工具用借的（−100）→ 預備金（−100）→ LED 減半（−75）。` : `剩 ${2000 - K.total} 元。`}</div>`;
+}
+function renderSteps(G, K) {
+  const A = G.parts.find(p => p.id === 'A'), C = G.parts.find(p => p.id === 'C'), D = G.parts.find(p => p.id === 'D'), E = G.parts.find(p => p.id === 'E');
+  const day = (n, date, title, time, list, done) => `<div class="day"><div class="hd">第 ${n} 天　${date}　${title}<span>${time}</span></div><ol>${list.map(l => `<li>${l}</li>`).join('')}</ol><div class="done">✔ 完成標準：${done}</div></div>`;
+  document.getElementById('viewSteps').innerHTML = `
+  <div class="paper">
+    <h2>材料清單</h2>
+    <div class="sub">依目前尺寸計算：紙板總裁切面積 ${r1(K.cutArea)} m²，上紅漆面積 ${r1(K.paintArea)} m²（2 層）。</div>
+    <table>
+      <tr><th class="l">項目</th><th>數量</th><th>金額</th></tr>
+      ${K.items.map(i => `<tr><td class="l">${i[0]}</td><td>${i[1]}</td><td>${i[2].toLocaleString()}</td></tr>`).join('')}
+      <tr><td class="l"><b>合計</b></td><td></td><td><b class="${K.total > 2000 ? 'over' : ''}">${K.total.toLocaleString()}</b></td></tr>
+    </table>
+    <h3>板件總表</h3>
+    <table>
+      <tr><th>代號</th><th class="l">名稱</th><th>外框（cm）</th><th>數量</th><th>層數</th><th>要裁幾片</th></tr>
+      ${G.parts.map(p => `<tr><td><b>${p.id}</b></td><td class="l">${p.name}</td><td>${p.w} × ${p.h}</td><td>${p.qty}</td><td>${p.layers}</td><td>${p.qty * p.layers}</td></tr>`).join('')}
+    </table>
+    <div class="sub">雙層＝兩片紙板<b>楞條方向互相垂直</b>，用白膠滿塗貼合，壓重物放一晚。比單層硬很多。</div>
+
+    <h2 style="margin-top:26px">7 天製作步驟</h2>
+    ${day(1, '12/04（四）', '買推車、收紙箱', '2～3 小時', [
+      `買手推車：平台約 ${G.PL}×${G.PW} cm、載重 ≥150 kg、推把可折`,
+      `向家電行／量販店要大紙箱，至少 ${K.sheets} 片 ${S.sheetL}×${S.sheetW} cm 的完整大面（冰箱、洗衣機箱最好）`,
+      '推車到手後量 4 個數字，填進右邊「手推車」欄，所有尺寸會自動重算'], '推車到手；紙箱夠')}
+    ${day(2, '12/05（五）', '採購材料', '2 小時', [
+      '依上面材料清單買齊', '把「展開圖」下載成 SVG 或用平板開著，帶到工作區', '紙箱拆開攤平，撕掉膠帶、壓平折痕'], '材料齊全，紙板攤平')}
+    ${day(3, '12/06（六）', '描版型、開始裁切', '4～5 小時', [
+      `用「描版座標」表在紙板上點出側板 A 的輪廓（外框 ${A.w}×${A.h} cm），先裁 1 片當模板`,
+      '把模板放回試推車：底邊離地、車頭不碰地、後緣不擋推把，有問題現在修',
+      '用模板描出另外 3 片 A（2 片翻面描）',
+      `裁 D 椅背 2 片、E 底板 2 片（${E.w}×${E.h}）`], '4 片 A、2 片 D、2 片 E 裁好')}
+    ${day(4, '12/07（日）', '裁完、雙層貼合', '4 小時', [
+      `裁 C 前彎板 1 片（${C.w}×${r1(G.Wi)} cm＋黏貼邊），每 3 cm 壓痕`,
+      '裁 F 三角撐 8 片、G 滑橇腳 2 片、H 圓片 4 片',
+      'A、D、E、F、H 兩兩貼合（楞條方向交錯），白膠滿塗',
+      '疊起來壓重物（書、水桶）放一晚'], '全部板件裁好、貼好，壓平中')}
+    ${day(5, '12/08（一）', '組裝＋試坐', '4 小時', [
+      'E 底板放上推車平台，用寬膠帶固定四邊',
+      'A 左右側板立在 E 兩側，內側用 F 三角撐（前後各 2）＋熱熔膠固定',
+      'D 椅背放在推把前面，黏貼邊黏側板，再用束帶穿孔綁住推把',
+      'C 前彎板沿車頭弧，黏貼邊黏在兩片側板內面',
+      '綁帶 2 條從平台下面繞過，兩端拉到側板內側用魔鬼氈固定',
+      '空車推 3 圈 → 坐人推 3 圈，看有沒有晃、刮輪子'], '坐人推 3 圈不晃、不刮輪子')}
+    ${day(6, '12/09（二）', '上紅漆', '1 小時＋等乾', [
+      '紙箱上的字先用白漆或報紙蓋掉（不然會透色）', '紅色水性漆刷第 1 層，等 4 小時以上', '刷第 2 層'], '紅色均勻、看不到紙箱字')}
+    ${day(7, '12/10（三）', '金色、裝飾、完成', '3 小時', [
+      'G 滑橇腳、H 圓片在戶外噴金，乾了再貼上', '側板上緣貼金蔥條；LED 燈串沿側板上緣與椅背繞', '巧拼放到座位', '最終坐人測試'], '<b>完成</b>')}
+    <h3>安全規則</h3>
+    <ul>
+      <li>只坐底板中間，不坐側板邊緣，不踩側板</li>
+      <li>上下車：手扶金屬推把，腳踩平台</li>
+      <li>室內慢推，旁邊有一人帶路</li>
+      <li>燈只用電池式 LED</li>
+    </ul>
+  </div>`;
+}
+
+function renderStats(G) {
+  const kv = [
+    ['總長', `${r1(G.LenTotal)} cm`], ['總寬', `${r1(G.Wo + 2 * (G.T + 0.6))} cm`], ['最高點', `${r1(G.Htotal)} cm`],
+    ['車廂內寬', `${r1(G.Wi)} cm`], ['座位長', `${r1(G.Lc)} cm`], ['椅背頂', `${G.BT} cm`],
+    ['坐的人頭頂', `約 ${Math.round(G.rider.headTop)} cm`],
+  ];
+  document.getElementById('stats').innerHTML = kv.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('');
+  document.getElementById('hud').innerHTML = `長 <b>${Math.round(G.LenTotal)}</b> × 寬 <b>${Math.round(G.Wo + 2 * (G.T + 0.6))}</b> × 高 <b>${Math.round(G.Htotal)}</b> cm　｜　拖曳旋轉、滾輪縮放`;
+}
+function renderWarns(G, K) {
+  const W = [];
+  const outW = G.Wo + 2 * (G.T + 0.6);
+  if (outW > 75) W.push(`總寬 ${r1(outW)} cm，超過 75 cm，可能過不了室內門。`);
+  if (G.Lc < G.legNeed) W.push(`座位長 ${r1(G.Lc)} cm，身高 ${G.RH} cm 膝蓋彎起約需 ${G.legNeed} cm，腳會很擠。選平台更長的推車。`);
+  if (G.BT > G.HH - 6) W.push(`椅背頂 ${G.BT} cm 太接近推把 ${G.HH} cm，推的人會握不到。`);
+  if (G.SH < G.PH + 18) W.push(`側板上緣只比平台高 ${G.SH - G.PH} cm，坐的人容易滑出，建議 ≥ ${G.PH + 18} cm。`);
+  if (G.GC < 4) W.push('側板離地不到 4 cm，遇到門檻或地墊會刮地。');
+  const big = G.parts.filter(p => { const a = Math.max(p.w, p.h), b = Math.min(p.w, p.h); return a > S.sheetL || b > S.sheetW; });
+  big.forEach(p => W.push(`${p.id} ${p.name}（${p.w}×${p.h}）比單片紙箱大，要用兩片拼接（接縫處背面貼一條 10 cm 寬補強）。`));
+  if (K.total > 2000) W.push(`預算 ${K.total} 元，超過 2,000。`);
+  document.getElementById('warns').innerHTML = W.length ? W.map(w => `<div class="warn">${w}</div>`).join('') : '<div class="okmsg">✔ 尺寸、過門、座位、預算都 OK</div>';
+}
+
+// ───────────────────────── 主流程 ─────────────────────────
+let G, camSet = false;
+function update() {
+  localStorage.setItem('sleigh-v1', JSON.stringify(S));
+  G = derive(S);
+  const K = costs(G);
+  build3D(G);
+  if (!camSet) { fitCamera(G); camSet = true; }
+  renderFlat(G); renderCoord(G); renderSteps(G, K); renderBudget(G, K); renderStats(G); renderWarns(G, K);
+}
+
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#tabs button').forEach(o => o.classList.toggle('on', o === b));
+  const v = b.dataset.v;
+  document.getElementById('view3d').hidden = v !== '3d';
+  document.getElementById('view3dOpts').hidden = v !== '3d';
+  document.getElementById('hud').hidden = v !== '3d';
+  document.getElementById('viewFlat').hidden = v !== 'flat';
+  document.getElementById('viewCoord').hidden = v !== 'coord';
+  document.getElementById('viewSteps').hidden = v !== 'steps';
+  if (v === 'flat') { vb = null; fitFlat(); applyVb(); }
+  if (v === '3d') resize();
+}));
+for (const [id, k] of [['optPaint', 'paint'], ['optCart', 'cart'], ['optRider', 'rider'], ['optExplode', 'explode']])
+  document.getElementById(id).addEventListener('change', e => { opt[k] = e.target.checked; build3D(G); });
+document.getElementById('resetCam').onclick = () => fitCamera(G);
+document.getElementById('resetAll').onclick = () => { S = { ...DEF }; buildControls(); camSet = false; vb = null; update(); };
+document.getElementById('printDoc').onclick = () => {
+  const cur = document.querySelector('#tabs button.on').dataset.v;
+  if (cur !== 'coord' && cur !== 'steps') document.querySelector('#tabs button[data-v="steps"]').click();
+  setTimeout(() => print(), 50);
+};
+document.getElementById('dlSvg').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([flatSvgStr], { type: 'image/svg+xml' }));
+  a.download = `雪橇展開圖_${S.PL}x${S.PW}.svg`; a.click();
+};
+
+buildControls();
+update();
+</script>
+</body>
+</html>

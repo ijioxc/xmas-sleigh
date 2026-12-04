@@ -1,0 +1,6 @@
+# 只追蹤雪橇設計器網頁
+*
+!.gitignore
+!index.html
+!雪橇設計器.html
+!README.md
