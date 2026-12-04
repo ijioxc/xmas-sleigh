@@ -1,5 +1,143 @@
 <!doctype html>
+<html lang="zh-Hant">
+<head>
 <meta charset="utf-8">
-<title>聖誕雪橇設計器</title>
-<meta http-equiv="refresh" content="0; url=雪橇設計器.html">
-<a href="雪橇設計器.html">開啟聖誕雪橇設計器</a>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>聖誕紙箱工坊 · 雪橇與禮物盒設計器</title>
+<meta name="description" content="用瓦楞紙板做聖誕雪橇或大型禮物盒：輸入尺寸，自動算出板件、展開圖與材料。">
+<meta name="theme-color" content="#0b2a4a">
+<style>
+  :root {
+    --paper: #0b2a4a;              /* 藍圖底色 */
+    --line: #e8f1fb;               /* 白色線條 */
+    --dim: rgba(232,241,251,.62);  /* 次要文字、尺寸線 */
+    --grid: rgba(232,241,251,.035);
+    --grid-major: rgba(232,241,251,.065);
+    --font: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh;
+    font-family: var(--font); color: var(--line); line-height: 1.6;
+    background-color: var(--paper);
+    background-image:
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+    background-position: -1px -1px;
+    padding: max(32px, env(safe-area-inset-top)) 20px max(32px, env(safe-area-inset-bottom));
+  }
+  .sheet { max-width: 960px; margin: 0 auto; border: 1.5px solid var(--line); background: var(--paper); }
+  .drawing { background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 20px 20px; }
+
+  header { padding: 28px 28px 26px; border-bottom: 1.5px solid var(--line); }
+  h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 600; letter-spacing: .06em; line-height: 1.2; margin: 0 0 10px; }
+  header p { margin: 0; max-width: 34em; color: var(--dim); font-size: 16px; }
+
+  .views { display: grid; grid-template-columns: 1fr 1fr; }
+  .view { display: flex; flex-direction: column; padding: 24px 28px 28px; color: inherit; text-decoration: none; }
+  .view + .view { border-left: 1.5px solid var(--line); }
+  .view:focus-visible { outline: 2px solid var(--line); outline-offset: -8px; }
+
+  .drawing { height: 190px; margin: 0 0 20px; }
+  .drawing svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .drawing .o { stroke: var(--line); stroke-width: 1.6; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .drawing .h { stroke: var(--line); stroke-width: 1; fill: none; stroke-dasharray: 5 4; opacity: .7; }
+  .drawing .d { stroke: var(--dim); stroke-width: .8; fill: none; }
+  .drawing text { fill: var(--dim); font: 11px var(--font); font-variant-numeric: tabular-nums; }
+
+  .view h2 { font-size: 22px; font-weight: 600; letter-spacing: .04em; margin: 0 0 4px; }
+  .view p { margin: 0 0 22px; color: var(--dim); font-size: 15px; }
+  .go {
+    margin-top: auto; align-self: flex-start;
+    border: 1.5px solid var(--line); padding: 9px 20px; font-size: 15px; letter-spacing: .04em;
+    transition: background-color .12s, color .12s;
+  }
+  .view:hover .go, .view:focus-visible .go { background: var(--line); color: var(--paper); }
+
+  footer { border-top: 1.5px solid var(--line); display: grid; grid-template-columns: 1fr auto auto; font-size: 13px; color: var(--dim); }
+  footer span { padding: 9px 16px; }
+  footer span + span { border-left: 1.5px solid var(--line); }
+
+  @media (max-width: 720px) {
+    body { padding-left: 12px; padding-right: 12px; background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px; }
+    header { padding: 20px 18px; }
+    header p { font-size: 15px; }
+    .views { grid-template-columns: 1fr; }
+    .view { padding: 16px 18px 18px; }
+    .view + .view { border-left: 0; border-top: 1.5px solid var(--line); }
+    .drawing { height: 104px; margin-bottom: 10px; }
+    .more { display: none; } /* 手機上兩個選項要在同一畫面看得到 */
+    .view h2 { font-size: 20px; }
+    .view p { margin-bottom: 14px; }
+    .go { align-self: stretch; text-align: center; padding: 12px 20px; font-size: 16px; }
+    footer { grid-template-columns: 1fr; }
+    footer span + span { border-left: 0; border-top: 1px solid var(--dim); }
+    footer span:not(:first-child) { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { .go { transition: none; } }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <h1>聖誕紙箱工坊</h1>
+    <p>用回收紙箱做聖誕道具。輸入尺寸，算出每一片怎麼裁、怎麼折，以及要買的材料。</p>
+  </header>
+
+  <main class="views">
+    <a class="view" href="雪橇設計器.html">
+      <div class="drawing" aria-hidden="true">
+        <!-- 雪橇側視圖，標示預設全長 113 cm、全高 76 cm -->
+        <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid meet">
+          <path class="o" d="M40 136 C 28 136 24 124 26 106 L 32 58 C 33 50 42 48 46 56 L 62 94 L 196 94 C 210 94 218 80 224 64 C 232 44 254 44 258 60 C 262 76 248 84 240 76 C 234 70 238 62 244 64"/>
+          <path class="o" d="M40 136 L 222 136 C 238 136 248 122 248 94"/>
+          <path class="h" d="M62 94 L 62 136 M 196 94 L 196 136"/>
+          <path class="o" d="M64 136 L 64 152 M 204 136 L 204 152"/>
+          <path class="o" d="M22 152 L 240 152 C 262 152 272 142 270 126"/>
+          <path class="d" d="M22 158 L 22 176 M 272 130 L 272 176 M 22 170 L 272 170"/>
+          <path class="d" d="M22 170 l 6 -3 v 6 z M 272 170 l -6 -3 v 6 z"/>
+          <text x="147" y="166" text-anchor="middle">113</text>
+          <path class="d" d="M264 44 L 290 44 M 276 152 L 290 152 M 284 44 L 284 152"/>
+          <path class="d" d="M284 44 l -3 6 h 6 z M 284 152 l -3 -6 h 6 z"/>
+          <text x="280" y="102" text-anchor="end">76</text>
+        </svg>
+      </div>
+      <h2>聖誕雪橇</h2>
+      <p>把手推車包成可以坐人的紙板雪橇。<span class="more">立體圖、板件展開圖、描版座標、材料與 7 天製作步驟。</span></p>
+      <span class="go">設計雪橇</span>
+    </a>
+
+    <a class="view" href="禮物盒設計器.html">
+      <div class="drawing" aria-hidden="true">
+        <!-- 五角禮物盒正視圖，標示預設邊長 40 cm、高 100 cm -->
+        <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid meet">
+          <path class="o" d="M100 30 L 150 18 L 200 30 L 192 44 L 108 44 Z"/>
+          <path class="o" d="M100 30 L 100 42 L 108 56 L 192 56 L 200 42 L 200 30"/>
+          <path class="o" d="M110 56 L 110 168 L 190 168 L 190 56"/>
+          <path class="h" d="M150 44 L 150 168 M 108 44 L 108 56 M 192 44 L 192 56"/>
+          <path class="d" d="M110 172 L 110 190 M 190 172 L 190 190 M 110 186 L 190 186"/>
+          <path class="d" d="M110 186 l 6 -3 v 6 z M 190 186 l -6 -3 v 6 z"/>
+          <text x="150" y="182" text-anchor="middle">40</text>
+          <path class="d" d="M206 18 L 232 18 M 196 168 L 232 168 M 226 18 L 226 168"/>
+          <path class="d" d="M226 18 l -3 6 h 6 z M 226 168 l -3 -6 h 6 z"/>
+          <text x="232" y="97">100</text>
+        </svg>
+      </div>
+      <h2>巨型禮物盒</h2>
+      <p>三角到八角的大紙盒，分片裁切再組起來。<span class="more">3D 預覽、零件排進原紙板、1:1 刀模與組裝說明書。</span></p>
+      <span class="go">設計禮物盒</span>
+    </a>
+  </main>
+
+  <footer>
+    <span>調好的尺寸會存在這台裝置的瀏覽器裡，下次打開還在。</span>
+    <span>單位 cm</span>
+    <span>圖示為預設尺寸</span>
+  </footer>
+</div>
+</body>
+</html>
