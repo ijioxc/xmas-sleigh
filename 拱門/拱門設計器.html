@@ -73,7 +73,9 @@
     main { height: 56dvh; }
     aside { border-left: 0; border-top: 1px solid var(--line); padding: 14px 16px 40px; }
     #tabs { left: 8px; top: 8px; }
-    #hud { left: 8px; bottom: 8px; font-size: 12px; }
+    #viewFlat { padding: 56px 8px 8px; -webkit-overflow-scrolling: touch; }
+    #viewFlat svg { min-width: 780px; } /* 裁切圖字太小：保持可讀寬度，在框內左右滑 */
+    #hud { left: 8px; right: 8px; bottom: 8px; font-size: 11px; padding: 5px 8px; line-height: 1.45; background: rgba(11,42,74,.75); }
     .row label.l, .chk, .clr { font-size: 14px; }
     .rng input[type=number] { font-size: 16px; width: 76px; }
     .seg button { padding: 11px 0; font-size: 14px; }
@@ -164,6 +166,9 @@ const PAL = {
   frost:   { n: '白銀藍',   cols: [['白', '#f4f1ec'], ['銀', '#c0c6cc', 1], ['冰藍', '#8ec5e8']] },
 };
 const BAL_STYLES = { classic: '經典螺旋（4 顆一組）', organic: '自然隨性（大小混搭）' };
+// 瀏覽器存的舊設定如果有現在沒有的選項，改回預設
+for (const [k, table] of [['frame', FRAMES], ['skin', SKINS], ['balStyle', BAL_STYLES], ['balSize', BAL], ['palette', PAL], ['shape', { semi: 1, flat: 1, tall: 1 }]])
+  if (!(S[k] in table)) S[k] = DEFAULTS[k];
 
 // 單價（NT$，粗估）
 const P = {
@@ -568,8 +573,14 @@ let group = new THREE.Group(); scene.add(group);
 
 function resetCam() {
   const M = compute(S);
-  camera.position.set(M.g.outerW * 0.9 + 120, M.g.totalH * 0.75, M.g.totalH * 1.45 + 100);
-  controls.target.set(0, M.g.totalH / 2, 0); controls.update();
+  // 同時照寬和高取景，手機直式螢幕才不會切到兩邊
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const halfH = (M.g.totalH + 40) / 2 * 1.1, halfW = (M.g.outerW + 40) / 2 * 1.1;
+  const dist = Math.max(halfH / t, halfW / (t * camera.aspect)) + M.g.D;
+  const dir = new THREE.Vector3(0.45, 0.18, 1).normalize();
+  controls.target.set(0, M.g.totalH / 2, 0);
+  camera.position.copy(controls.target).addScaledVector(dir, dist);
+  controls.update();
 }
 function resize() {
   const r = view3d.getBoundingClientRect();
