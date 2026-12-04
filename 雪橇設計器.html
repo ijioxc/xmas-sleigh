@@ -223,8 +223,8 @@ const CTRL = {
   ctlShape: [
     ['SH', '側板上緣離地', 30, 70, 1, 'cm'],
     ['NL', '車頭伸出平台外', 15, 60, 1, 'cm'],
-    ['NT', '車頭捲曲最高點', 40, 100, 1, 'cm'],
-    ['GC', '側板離地空隙', 2, 15, 1, 'cm'],
+    ['NT', '車頭圓頭最高點', 40, 100, 1, 'cm'],
+    ['GC', '滑橇腳離地', 2, 15, 1, 'cm'],
   ],
   ctlMat: [
     ['t', '單層紙板厚度', 0.3, 1.0, 0.1, 'cm'],
@@ -277,38 +277,64 @@ function derive(S) {
   G.xb = 3;                            // 椅背後面
   G.Lc = S.PL - G.xb - G.T;            // 座位區長度
   G.BT = Math.round(S.PH + 0.33 * S.RH);   // 椅背頂（拱頂）
-  G.RT = Math.max(S.SH + 2, G.BT - 4);     // 側板後端高
+  G.RT = G.BT + 4;                         // 側板後端（捲軸頂）高
   G.NT = Math.max(S.NT, S.SH + 10);
-  const { PL, NL, SH, GC } = S, NT = G.NT, xR = G.xR, TW = 8;
-  const xm = 0.45 * PL;
+  const { PL, NL, SH, GC } = S, NT = G.NT, xR = G.xR;
+  G.runT = 4;                               // 滑橇腳金條粗細
+  G.BB = Math.max(GC + G.runT + 2, Math.min(GC + G.runT + 6, S.PH - 2));   // 車身底緣（蓋住平台邊）
+  const BB = G.BB, xF = PL + NL, rr = 7, rf = Math.max(6, Math.min(10, NL * 0.3));
+  G.xF = xF; G.rr = rr; G.rf = rf;
+  const arc = (cx, cz, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + r * Math.cos(a), cz + r * Math.sin(a)]; });
 
-  // 側板輪廓 (x, z)：從後下角逆時針
-  G.noseOuter = qb([PL + 2, GC], [PL + NL + 4, GC], [PL + NL, NT], 24);
-  const tip = qb([PL + NL, NT], [PL + NL - TW / 2, NT + 4], [PL + NL - TW, NT], 6);
-  const inner = qb([PL + NL - TW, NT], [PL + NL - TW - 4, SH + 4], [PL, SH], 16);
-  const rear = cb([xm, SH], [0.15 * PL, SH], [xR, SH + 0.4 * (G.RT - SH)], [xR, G.RT], 16);
-  G.profile = [[xR, GC], ...G.noseOuter, ...tip.slice(1), ...inner.slice(1), ...rear, ];
-  G.LenTotal = PL + NL + 4 - xR;
-  G.Htotal = Math.max(NT + 2, G.BT);
+  // 側板輪廓（參考經典雪橇）：底緣微弧 → 車頭圓弧 → 前圓頭 → 中段下凹 → 後方高椅背＋往後捲的捲軸
+  const Prb = [xR + 4, BB + 2];
+  G.bottom = qb(Prb, [0.4 * PL, BB - 2], [xF - 14, BB + 4], 20);
+  G.front = qb([xF - 14, BB + 4], [xF + 2, BB + 6], [xF, NT - rf], 20);
+  const knob = arc(xF - rf, NT - rf, rf, 0, Math.PI, 16);
+  const dipX = 0.55 * PL;
+  const inner = qb([xF - 2 * rf, NT - rf], [xF - 2 * rf - 4, SH], [dipX, SH], 16);
+  const rise = cb([dipX, SH], [0.25 * PL, SH], [xR + rr + 4, G.RT - 2 * rr - 4], [xR + rr, G.RT - rr], 16);
+  const scroll = arc(xR, G.RT - rr, rr, 0, Math.PI, 16);
+  const back = qb([xR - rr, G.RT - rr], [xR - 3, (G.RT + BB) / 2], Prb, 16);
+  G.profile = [...G.bottom, ...G.front.slice(1), ...knob.slice(1), ...inner.slice(1), ...rise.slice(1), ...scroll.slice(1), ...back.slice(1, -1)];
 
-  // 前彎板 C
-  G.Ccurve = G.noseOuter;
-  G.Clen = plen(G.noseOuter);
+  // 前彎板 C：沿車頭圓弧
+  G.Ccurve = G.front;
+  G.Clen = plen(G.front);
 
-  // 滑橇腳 G：底邊＋車頭外弧前 80%
-  const runH = 8;
-  const path = [[xR + 2, GC], ...G.noseOuter.slice(0, 20)];
-  const off = path.map((p, i) => {
-    const a = path[Math.max(0, i - 1)], b = path[Math.min(path.length - 1, i + 1)];
-    let dx = b[0] - a[0], dz = b[1] - a[1]; const L = Math.hypot(dx, dz) || 1;
-    return [p[0] - dz / L * runH, p[1] + dx / L * runH];
-  });
-  G.runner = [...path, ...off.reverse()];
-  G.runH = runH;
+  // 粗線條 → 多邊形（中心線往兩側各偏移 w(i)）
+  const thick = (cl, w) => {
+    const L = [], R = [];
+    cl.forEach((p, i) => {
+      const a = cl[Math.max(0, i - 1)], b = cl[Math.min(cl.length - 1, i + 1)];
+      const dx = b[0] - a[0], dz = b[1] - a[1], n = Math.hypot(dx, dz) || 1, h = typeof w === 'function' ? w(i / (cl.length - 1)) : w;
+      L.push([p[0] - dz / n * h, p[1] + dx / n * h]); R.push([p[0] + dz / n * h, p[1] - dx / n * h]);
+    });
+    return [...R, ...L.reverse()];
+  };
 
-  // 捲曲圓片 H
-  G.curlR = Math.max(6, Math.min(12, NL * 0.3));
-  G.curlC = [PL + NL - TW / 2 - 2, NT - G.curlR + 2];
+  // 滑橇腳 G：離地金條，車頭往上捲成鉤
+  const rc = GC + G.runT / 2;
+  const hook = qb([xF + 2, rc], [xF + 16, rc], [xF + 16, rc + 12], 12);
+  const spiral = Array.from({ length: 21 }, (_, i) => { const s = i / 20, a = s * 1.15 * Math.PI, r = 5 - 1.8 * s; return [xF + 11 + r * Math.cos(a), rc + 12 + r * Math.sin(a)]; });
+  G.runnerCL = [[xR + 1, rc + 2], [xR + 6, rc], [xF + 2, rc], ...hook.slice(1), ...spiral.slice(1)];
+  G.runner = thick(G.runnerCL, G.runT / 2);
+
+  // 支腳 J：金條 ↔ 車身底緣
+  const zAt = x => { const b = G.bottom; for (let i = 0; i < b.length - 1; i++) if ((b[i][0] - x) * (b[i + 1][0] - x) <= 0) return b[i][1] + (b[i + 1][1] - b[i][1]) * (x - b[i][0]) / (b[i + 1][0] - b[i][0]); return BB; };
+  G.strutX = [0.15 * PL, 0.8 * PL];
+  G.strutH = Math.ceil(Math.max(...G.strutX.map(zAt)) + 5 - (GC + G.runT - 3));
+  G.strutW = 5;
+
+  // 金色花紋 H：側板上的 S 形飾條，尾端捲起
+  const sw = cb([0.28 * PL, BB + 9], [0.48 * PL, BB + 1], [0.72 * PL, SH - 3], [xF - 2 * rf - 6, NT - rf - 12], 24);
+  const end = sw[sw.length - 1];
+  const curl = Array.from({ length: 13 }, (_, i) => { const s = i / 12, a = -0.5 * Math.PI + s * 1.4 * Math.PI, r = 3.5 - 1.3 * s; return [end[0] + r * Math.cos(a), end[1] + 3.5 + r * Math.sin(a)]; });
+  G.swirlCL = [...sw, ...curl.slice(1)];
+  G.swirl = thick(G.swirlCL, s => 1.8 - 1.0 * s);
+
+  G.LenTotal = xF + 18 - (xR - rr);
+  G.Htotal = Math.max(NT, G.RT);
 
   // 乘坐者（膝蓋彎起）
   const seat = S.PH + G.T + 2;                        // 巧拼 2 cm
@@ -333,11 +359,11 @@ function derive(S) {
 
 function makeParts(G) {
   const P = [];
-  const shift = (pts, dx, dy) => pts.map(p => [p[0] - dx, p[1] - dy]);
-  const { xR, GC, Wi, T, PH, BT } = G;
+  const norm = pts => { const b = bbox(pts); return pts.map(p => [p[0] - b.x0, p[1] - b.y0]); };
+  const { Wi, T, PH, BT } = G;
 
   P.push({ id: 'A', name: '側板（左右）', qty: 2, layers: 2, cut: '共裁 4 片：2 片正面、2 片翻面，兩兩貼成左、右側板',
-    poly: shift(G.profile, xR, GC), extras: [] });
+    poly: norm(G.profile), extras: [] });
 
   const L = r1(G.Clen), tab = 2.5;
   const scores = []; for (let x = 3; x < L - 1; x += 3) scores.push({ t: 'score', a: [x, 0], b: [x, Wi] });
@@ -360,14 +386,15 @@ function makeParts(G) {
   P.push({ id: 'F', name: '三角撐', qty: 4, layers: 2, cut: '黏在底板與側板內側的轉角，前後各 2 個',
     poly: [[0, 0], [15, 0], [0, 15]], extras: [] });
 
-  P.push({ id: 'G', name: '滑橇腳飾條', qty: 2, layers: 1, cut: '貼在側板外面最下緣，噴金色',
-    poly: shift(G.runner, xR, GC), extras: [] });
+  P.push({ id: 'G', name: '滑橇腳（金條＋前捲鉤）', qty: 2, layers: 2, cut: `離地 ${G.GC} cm，不碰地；噴金色`,
+    poly: norm(G.runner), extras: [] });
 
-  const cr = G.curlR;
-  const circ = Array.from({ length: 48 }, (_, i) => [cr + cr * Math.cos(i / 48 * 2 * Math.PI), cr + cr * Math.sin(i / 48 * 2 * Math.PI)]);
-  const spiral = Array.from({ length: 80 }, (_, i) => { const a = i / 79 * 4.2 * Math.PI, r = cr * 0.85 * i / 79; return [cr + r * Math.cos(a), cr + r * Math.sin(a)]; });
-  P.push({ id: 'H', name: '車頭捲曲圓片', qty: 2, layers: 2, cut: '貼在車頭兩側外面，畫上漩渦後噴金',
-    poly: circ, extras: [{ t: 'spiral', pts: spiral }] });
+  P.push({ id: 'J', name: '滑橇支腳', qty: 4, layers: 2, cut: '上端黏側板外面、下端黏金條外面，前後各 1 支；噴金色',
+    poly: [[0, 0], [G.strutW, 0], [G.strutW, G.strutH], [0, G.strutH]],
+    extras: [{ t: 'fold', a: [0, 3], b: [G.strutW, 3] }, { t: 'fold', a: [0, G.strutH - 5], b: [G.strutW, G.strutH - 5] }] });
+
+  P.push({ id: 'H', name: '側板金色花紋', qty: 2, layers: 1, cut: '單層薄條，左右各 1（另一片翻面描）；先噴金再貼上側板外面',
+    poly: norm(G.swirl), extras: [] });
 
   for (const p of P) { const b = bbox(p.poly); p.w = r1(b.x1 - b.x0); p.h = r1(b.y1 - b.y0); p.area = area(p.poly); }
   return P;
@@ -427,15 +454,17 @@ function build3D(G) {
   for (const sg of [1, -1]) {
     const m = add(root, sideGeo.clone(), body);
     m.position.z = sg > 0 ? Wi / 2 + e * 25 : -Wi / 2 - T - e * 25;
-    // 滑橇腳 G
-    const rg = add(root, new THREE.ExtrudeGeometry(shapeFrom(G.runner), { depth: 0.6, bevelEnabled: false }), deco);
-    rg.position.z = sg > 0 ? Wi / 2 + T + e * 40 : -Wi / 2 - T - 0.6 - e * 40;
-    // 捲曲 H
-    const h = add(root, new THREE.CylinderGeometry(G.curlR, G.curlR, T, 40), deco);
-    h.rotation.x = Math.PI / 2;
-    h.position.set(G.curlC[0], G.curlC[1], sg * (Wi / 2 + T + 0.6 + T / 2 + e * 48));
-    const sp = new THREE.Mesh(new THREE.TorusGeometry(G.curlR * 0.55, 0.6, 8, 40, Math.PI * 1.6), body2);
-    sp.position.set(G.curlC[0], G.curlC[1], sg * (Wi / 2 + 2 * T + 0.8 + e * 48)); root.add(sp);
+    // 滑橇腳 G（與側板同一平面，往下離地）
+    const rg = add(root, new THREE.ExtrudeGeometry(shapeFrom(G.runner), { depth: T, bevelEnabled: false }), deco);
+    rg.position.set(0, -e * 15, sg > 0 ? Wi / 2 + e * 25 : -Wi / 2 - T - e * 25);
+    // 支腳 J（黏在側板與金條外面）
+    for (const x of G.strutX) {
+      const j = add(root, new THREE.BoxGeometry(G.strutW, G.strutH, T), deco);
+      j.position.set(x, G.GC + G.runT - 3 + G.strutH / 2 - e * 8, sg * (Wi / 2 + T + T / 2 + e * 38));
+    }
+    // 金色花紋 H
+    const hg = add(root, new THREE.ExtrudeGeometry(shapeFrom(G.swirl), { depth: 0.4, bevelEnabled: false }), deco, false);
+    hg.position.z = sg > 0 ? Wi / 2 + T + e * 45 : -Wi / 2 - T - 0.4 - e * 45;
   }
 
   // 前彎板 C（沿車頭外弧）
@@ -533,7 +562,7 @@ function partSvg(p, ox, oy) {
   return s;
 }
 function renderFlat(G) {
-  const order = ['A', 'G', 'C', 'D', 'E', 'F', 'H'];
+  const order = ['A', 'G', 'C', 'D', 'E', 'H', 'F', 'J'];
   const parts = order.map(id => G.parts.find(p => p.id === id));
   const gapX = 34, gapY = 40, maxW = Math.max(260, G.LenTotal + 30);
   let x = 0, y = 0, rowH = 0, body = '';
@@ -620,8 +649,8 @@ function renderCoord(G) {
       <table><tr><th>x</th><th>下緣</th><th>上緣</th></tr>${tableRows(sa.slice(0, half))}</table>
       <table><tr><th>x</th><th>下緣</th><th>上緣</th></tr>${tableRows(sa.slice(half))}</table>
     </div>
-    <h3>G 滑橇腳飾條（2 片）—— 外框 ${Gp.w} × ${Gp.h} cm</h3>
-    <div class="sub">最快的做法：側板 A 裁好後直接放在紙板上，沿下緣與車頭弧描下來，再往內平行畫 ${G.runH} cm。下表用來核對。</div>
+    <h3>G 滑橇腳（2 支，每支 2 層）—— 外框 ${Gp.w} × ${Gp.h} cm</h3>
+    <div class="sub">先畫一條 ${G.runT} cm 寬的長直條，車頭端照下表的座標畫出往上捲的鉤。</div>
     <table><tr><th>x</th><th>下緣</th><th>上緣</th></tr>${tableRows(sg)}</table>
     <h3>C 前彎板 —— ${C.w} × ${r1(G.Wi)} cm（不含黏貼邊）</h3>
     <div class="sub">長邊兩側各留 2.5 cm 黏貼邊，往內折後黏在側板內面。每 3 cm 用原子筆＋鐵尺壓一道痕，沿痕慢慢彎。<b>瓦楞的楞條方向要跟壓痕平行</b>才彎得順。</div>
@@ -631,7 +660,7 @@ function renderCoord(G) {
     <h3>其他</h3>
     <table>
       <tr><th class="l">板件</th><th>尺寸</th><th>數量</th><th class="l">備註</th></tr>
-      ${G.parts.filter(p => 'EFH'.includes(p.id)).map(p => `<tr><td class="l">${p.id} ${p.name}</td><td>${p.w} × ${p.h}</td><td>${p.qty} × ${p.layers} 層</td><td class="l">${p.cut}</td></tr>`).join('')}
+      ${G.parts.filter(p => 'EFHJ'.includes(p.id)).map(p => `<tr><td class="l">${p.id} ${p.name}</td><td>${p.w} × ${p.h}</td><td>${p.qty} × ${p.layers} 層</td><td class="l">${p.cut}</td></tr>`).join('')}
     </table>
   </div>`;
 }
@@ -651,7 +680,7 @@ function costs(G) {
   const paintArea = (A.area * 4 + D.area * 2 + C.area) / 1e4;       // 側板內外、椅背前後、前彎板外
   const redL = paintArea * 2 / 6;                                    // 2 層，6 m²/L
   const redCans = Math.max(1, Math.ceil(redL - 0.05));
-  const goldArea = G.parts.filter(p => 'GH'.includes(p.id)).reduce((s, p) => s + p.area * p.qty, 0) / 1e4;
+  const goldArea = G.parts.filter(p => 'GHJ'.includes(p.id)).reduce((s, p) => s + p.area * p.qty, 0) / 1e4;
   const goldCans = Math.max(1, Math.ceil(goldArea * 2 / 1.2));
   const glueKg = lamArea * 0.15; const glueBottles = Math.max(1, Math.ceil(glueKg / 0.5));
   const items = [
@@ -711,7 +740,7 @@ function renderSteps(G, K) {
       `裁 D 椅背 2 片、E 底板 2 片（${E.w}×${E.h}）`], '4 片 A、2 片 D、2 片 E 裁好')}
     ${day(4, '12/07（日）', '裁完、雙層貼合', '4 小時', [
       `裁 C 前彎板 1 片（${C.w}×${r1(G.Wi)} cm＋黏貼邊），每 3 cm 壓痕`,
-      '裁 F 三角撐 8 片、G 滑橇腳 2 片、H 圓片 4 片',
+      '裁 F 三角撐 8 片、G 滑橇腳 4 片、J 支腳 8 片、H 花紋 2 片',
       'A、D、E、F、H 兩兩貼合（楞條方向交錯），白膠滿塗',
       '疊起來壓重物（書、水桶）放一晚'], '全部板件裁好、貼好，壓平中')}
     ${day(5, '12/08（一）', '組裝＋試坐', '4 小時', [
@@ -724,7 +753,7 @@ function renderSteps(G, K) {
     ${day(6, '12/09（二）', '上紅漆', '1 小時＋等乾', [
       '紙箱上的字先用白漆或報紙蓋掉（不然會透色）', '紅色水性漆刷第 1 層，等 4 小時以上', '刷第 2 層'], '紅色均勻、看不到紙箱字')}
     ${day(7, '12/10（三）', '金色、裝飾、完成', '3 小時', [
-      'G 滑橇腳、H 圓片在戶外噴金，乾了再貼上', '側板上緣貼金蔥條；LED 燈串沿側板上緣與椅背繞', '巧拼放到座位', '最終坐人測試'], '<b>完成</b>')}
+      'G 滑橇腳、J 支腳、H 花紋在戶外噴金；乾了先用 J 把 G 黏到側板下方，再貼 H', '側板上緣貼金蔥條；LED 燈串沿側板上緣與椅背繞', '巧拼放到座位', '最終坐人測試'], '<b>完成</b>')}
     <h3>安全規則</h3>
     <ul>
       <li>只坐底板中間，不坐側板邊緣，不踩側板</li>
@@ -753,7 +782,7 @@ function renderWarns(G, K) {
   if (G.Lc < G.legNeed) W.push(`座位長 ${r1(G.Lc)} cm，身高 ${G.RH} cm 膝蓋彎起約需 ${G.legNeed} cm，腳會很擠。選平台更長的推車。`);
   if (G.BT > G.HH - 6) W.push(`椅背頂 ${G.BT} cm 太接近推把 ${G.HH} cm，推的人會握不到。`);
   if (G.SH < G.PH + 18) W.push(`側板上緣只比平台高 ${G.SH - G.PH} cm，坐的人容易滑出，建議 ≥ ${G.PH + 18} cm。`);
-  if (G.GC < 4) W.push('側板離地不到 4 cm，遇到門檻或地墊會刮地。');
+  if (G.GC < 4) W.push('滑橇腳離地不到 4 cm，遇到門檻或地墊會刮地。');
   const big = G.parts.filter(p => { const a = Math.max(p.w, p.h), b = Math.min(p.w, p.h); return a > S.sheetL || b > S.sheetW; });
   big.forEach(p => W.push(`${p.id} ${p.name}（${p.w}×${p.h}）比單片紙箱大，要用兩片拼接（接縫處背面貼一條 10 cm 寬補強）。`));
   if (K.total > 2000) W.push(`預算 ${K.total} 元，超過 2,000。`);
