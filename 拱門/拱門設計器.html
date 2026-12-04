@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>聖誕拱門設計器</title>
+<style>
+  :root {
+    --bg: #0b2a4a; --panel: #0d3054; --ink: #e8f1fb; --muted: #9fb3c8; --line: #2b4d73;
+    --accent: #e8f1fb; --accent-soft: rgba(242,193,78,.10); --blue: #7fb8ea; --gold: #f2c14e; --green: #8fd3a8;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; color: var(--ink); background: var(--bg); }
+  #app { display: grid; grid-template-columns: 1fr 380px; height: 100vh; }
+  main { position: relative; overflow: hidden; }
+  #tabs { position: absolute; top: 14px; left: 14px; z-index: 5; display: flex; gap: 4px; background: var(--panel); padding: 4px; border: 1px solid var(--line); }
+  #tabs button { border: 0; background: transparent; padding: 7px 14px; font-size: 14px; cursor: pointer; color: var(--muted); }
+  #tabs button.on { background: var(--ink); color: var(--bg); }
+  #view3d, #viewFlat { position: absolute; inset: 0; }
+  #view3d canvas { display: block; }
+  #viewFlat { background: var(--bg); overflow: auto; padding: 64px 14px 14px; }
+  #viewFlat svg { width: 100%; height: auto; display: block; }
+  #hud { position: absolute; left: 14px; bottom: 14px; z-index: 5; background: rgba(11,42,74,.88); padding: 8px 12px; font-size: 13px; border: 1px solid var(--line); line-height: 1.6; }
+  #hud b { color: var(--gold); }
+
+  aside { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 16px 18px 40px; }
+  aside h1 { font-size: 17px; margin: 0 0 2px; }
+  aside .sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .sec { border-top: 1px solid var(--line); padding: 12px 0 6px; }
+  .sec h2 { font-size: 12px; letter-spacing: .08em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .row { margin-bottom: 11px; }
+  .row label.l { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .rng { display: flex; gap: 8px; align-items: center; }
+  .rng input[type=range] { flex: 1; accent-color: var(--accent); }
+  .rng input[type=number] { width: 68px; padding: 4px 6px; border: 1px solid var(--line); font-size: 13px; text-align: right; background: var(--bg); color: var(--ink); }
+  .rng .u { font-size: 12px; color: var(--muted); width: 22px; }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; }
+  .seg button { padding: 8px 0; border: 1px solid var(--line); background: var(--panel); cursor: pointer; font-size: 13px; color: var(--ink); }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .clr { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .clr input { width: 44px; height: 26px; border: 1px solid var(--line); padding: 0; background: none; }
+  .btn { width: 100%; padding: 7px 8px; border: 1px solid var(--line); font-size: 13px; background: var(--panel); color: var(--ink); cursor: pointer; text-align: center; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.pri { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .btns { display: grid; gap: 6px; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 13px; }
+  .stats span:nth-child(odd) { color: var(--muted); }
+  .stats span:nth-child(even) { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+  table.t td, table.t th { padding: 4px 2px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  table.t th { color: var(--muted); font-weight: 500; }
+  table.t td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.t tr.grp td { color: var(--blue); font-weight: 600; padding-top: 8px; }
+  table.t tr.sum td { font-weight: 700; border-bottom: 0; font-size: 13px; }
+  table.tiers tr { cursor: pointer; }
+  table.tiers tr:hover td { background: rgba(232,241,251,.05); }
+  table.tiers tr.cur td { background: rgba(232,241,251,.12); font-weight: 700; }
+  .in { color: var(--green); } .over { color: var(--gold); }
+  .warn { background: var(--accent-soft); color: var(--gold); border: 1px solid rgba(242,193,78,.35); font-size: 12px; padding: 7px 9px; margin-top: 8px; line-height: 1.5; }
+  .ok { background: rgba(143,211,168,.10); color: var(--green); border: 1px solid rgba(143,211,168,.35); font-size: 12px; padding: 7px 9px; margin-top: 8px; }
+  .note { font-size: 11.5px; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+  ol.steps { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.55; }
+  ol.steps li { margin-bottom: 7px; }
+  ol.steps li small { color: var(--muted); }
+  a.home { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0 10px; font-size: 13px; color: var(--muted); text-decoration: none; padding: 4px 10px 4px 6px; border: 1px solid var(--line); }
+  a.home:hover { color: var(--ink); border-color: var(--ink); }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 760px) {
+    #app { display: block; height: auto; }
+    main { height: 56dvh; }
+    aside { border-left: 0; border-top: 1px solid var(--line); padding: 14px 16px 40px; }
+    #tabs { left: 8px; top: 8px; }
+    #hud { left: 8px; bottom: 8px; font-size: 12px; }
+    .row label.l, .chk, .clr { font-size: 14px; }
+    .rng input[type=number] { font-size: 16px; width: 76px; }
+    .seg button { padding: 11px 0; font-size: 14px; }
+    .btn { padding: 11px 8px; font-size: 14px; }
+  }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="app">
+  <main>
+    <div id="tabs">
+      <button data-view="3d" class="on">3D 預覽</button>
+      <button data-view="flat">裁切圖</button>
+    </div>
+    <div id="view3d"></div>
+    <div id="viewFlat" hidden><div id="flatSvg"></div></div>
+    <div id="hud"></div>
+  </main>
+
+  <aside>
+    <a class="home" href="../index.html">‹ 回首頁</a>
+    <h1>聖誕拱門控制中心</h1>
+    <div class="sub">可以讓人走過去的拱門 · 骨架 + 外皮 · 單位 cm · 價格為台灣粗估</div>
+
+    <div class="sec">
+      <h2>方案比較（目前尺寸，點一下切換）</h2>
+      <table class="t tiers" id="tiers"></table>
+    </div>
+
+    <div id="controls"></div>
+
+    <div class="sec">
+      <h2>計算結果</h2>
+      <div class="stats" id="stats"></div>
+      <div id="warns"></div>
+    </div>
+
+    <div class="sec">
+      <h2>材料清單與預算</h2>
+      <table class="t" id="mats"></table>
+      <div class="note">價格是五金行／網購的粗估，買之前再查一次。紙板可以用回收紙箱，就不用花錢。</div>
+    </div>
+
+    <div class="sec">
+      <h2>製作步驟</h2>
+      <ol class="steps" id="steps"></ol>
+    </div>
+
+    <div class="sec">
+      <h2>輸出</h2>
+      <div class="btns">
+        <button class="btn pri" id="dlSvg">下載裁切圖 SVG（1:1，單位 cm）</button>
+        <button class="btn" id="dlPng">下載 3D 截圖 PNG</button>
+        <button class="btn" id="resetCam">重設 3D 視角</button>
+        <button class="btn" id="resetAll">全部還原預設</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ───────── 參數 ─────────
+const DEFAULTS = {
+  frame: 'pvc', skin: 'balloon', balStyle: 'classic', balSize: '12', palette: 'xmas', W: 110, H: 220, shape: 'semi', B: 25, D: 30, footL: 80,
+  sheetW: 100, sheetL: 200, stripes: true, skinColor: '#c0392b',
+  lights: true, star: true, person: true, opacity: 1, tools: true,
+};
+const KEY = 'arch-designer-v1';
+let S = Object.assign({}, DEFAULTS);
+try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const FRAMES = { pvc: 'PVC 管', wire: '鐵絲網', board: '瓦楞紙板' };
+const SKINS = { balloon: '氣球', board: '紙板外皮', garland: '松枝花圈條', none: '裸骨架＋燈' };
+const BAL = { '10': { d: 24, n: '10 吋', p: 90 }, '12': { d: 28, n: '12 吋', p: 100 } }; // 灌氣後直徑 cm、50 入價格
+const PAL = {
+  xmas:    { n: '紅白綠金', cols: [['紅', '#c0392b'], ['白', '#f4f1ec'], ['綠', '#1f7a3e'], ['金', '#d4a537', 1]] },
+  redgold: { n: '紅金',     cols: [['紅', '#b3262e'], ['金', '#d4a537', 1]] },
+  frost:   { n: '白銀藍',   cols: [['白', '#f4f1ec'], ['銀', '#c0c6cc', 1], ['冰藍', '#8ec5e8']] },
+};
+const BAL_STYLES = { classic: '經典螺旋（4 顆一組）', organic: '自然隨性（大小混搭）' };
+
+// 單價（NT$，粗估）
+const P = {
+  pvc4m:   { n: '6 分 PVC 管（4 m／支）', u: '支', p: 100 },
+  elbow45: { n: '6 分 45° 彎頭', u: '個', p: 10 },
+  tee:     { n: '6 分 三通', u: '個', p: 10 },
+  cap:     { n: '6 分 管帽', u: '個', p: 6 },
+  pvcGlue: { n: 'PVC 膠（只黏不拆的接頭）', u: '罐', p: 60 },
+  sandbag: { n: '沙包（壓腳架，約 10 kg）', u: '包', p: 35 },
+  mesh:    { n: '點焊鐵絲網（線徑 2 mm、寬 90 cm）', u: 'm', p: 70 },
+  wire8:   { n: '#8 粗鐵線（約 4 mm，拱頂加強）', u: 'm', p: 6 },
+  tieWire: { n: '#20 綁線', u: '捲', p: 50 },
+  bucket:  { n: '水桶 13 L（當底座）', u: '個', p: 60 },
+  sand:    { n: '沙（約 20 kg，裝水桶）', u: '包', p: 60 },
+  zip:     { n: '束帶 100 入', u: '包', p: 60 },
+  boardF:  { n: '雙層瓦楞紙板 BC 楞（骨架用，或回收大紙箱）', u: '張', p: 60 },
+  kraftTape: { n: '牛皮紙膠帶', u: '捲', p: 40 },
+  bal5:    { n: '5 吋小氣球（填縫，100 入）', u: '包', p: 80 },
+  bal18:   { n: '18 吋大氣球（點綴）', u: '顆', p: 15 },
+  balStrip:{ n: '氣球鏈帶 5 m', u: '條', p: 40 },
+  glueDots:{ n: '氣球膠點', u: '包', p: 50 },
+  fishLine:{ n: '釣魚線（綁氣球組）', u: '捲', p: 60 },
+  pump:    { n: '電動氣球打氣機', u: '台', p: 450 },
+  bottle:  { n: '2 L 寶特瓶裝水（壓柱底，用家裡的）', u: '瓶', p: 0 },
+  board:   { n: '大張瓦楞紙板（或回收紙箱）', u: '張', p: 50 },
+  hotglue: { n: '熱熔膠條', u: '包', p: 60 },
+  posterW: { n: '白色海報紙 79×109', u: '張', p: 12 },
+  posterR: { n: '紅色海報紙 79×109', u: '張', p: 12 },
+  posterC: { n: '海報紙（外皮顏色）79×109', u: '張', p: 12 },
+  garland: { n: '松枝花圈條 2.7 m', u: '條', p: 120 },
+  ornament:{ n: '聖誕球（一盒 12 顆）', u: '盒', p: 80 },
+  lights:  { n: '電池式 LED 燈串 10 m', u: '條', p: 200 },
+  starGold:{ n: '金色紙＋膠帶（星星）', u: '份', p: 30 },
+  cutter:  { n: 'PVC 管剪', u: '把', p: 180 },
+  pliers:  { n: '老虎鉗＋斜口鉗', u: '組', p: 150 },
+  gloves:  { n: '工作手套', u: '雙', p: 40 },
+  glueGun: { n: '熱熔膠槍', u: '把', p: 150 },
+  knife:   { n: '大美工刀', u: '把', p: 60 },
+};
+const E = 1.5;      // PVC 接頭每端吃掉的長度
+const KERF = 0.3;   // 鋸口
+const STOCK = 400;  // PVC 管長
+const MESH_W = 90;  // 鐵絲網寬
+
+const SECTIONS = [
+  { title: '骨架與外皮', items: [
+    { key: 'frame', type: 'seg', label: '骨架材料', options: Object.entries(FRAMES) },
+    { key: 'skin',  type: 'seg', label: '外皮', options: Object.entries(SKINS) },
+  ]},
+  { title: '尺寸（可通過的開口）', items: [
+    { key: 'W', type: 'range', label: '內寬（開口寬）', min: 70, max: 220, step: 1, unit: 'cm' },
+    { key: 'H', type: 'range', label: '內高（開口最高點）', min: 170, max: 300, step: 1, unit: 'cm' },
+    { key: 'shape', type: 'seg', label: '拱頂形狀', options: [['semi', '半圓'], ['flat', '扁拱'], ['tall', '高拱']] },
+    { key: 'B', type: 'range', label: '柱寬（正面看到的寬度）', min: 15, max: 50, step: 1, unit: 'cm', showIf: s => s.skin !== 'balloon' },
+    { key: 'D', type: 'range', label: '厚度（前後深度）', min: 20, max: 60, step: 1, unit: 'cm' },
+    { key: 'footL', type: 'range', label: '腳架／腳板長度（前後）', min: 40, max: 140, step: 1, unit: 'cm', showIf: s => s.frame !== 'wire' },
+  ]},
+  { title: '氣球', showIf: s => s.skin === 'balloon', items: [
+    { key: 'balStyle', type: 'seg', label: '樣式', options: Object.entries(BAL_STYLES) },
+    { key: 'balSize', type: 'seg', label: '氣球大小（決定拱門粗細）', options: [['10', '10 吋'], ['12', '12 吋']] },
+    { key: 'palette', type: 'seg', label: '配色', options: Object.entries(PAL).map(([k, v]) => [k, v.n]) },
+  ]},
+  { title: '紙板', showIf: s => s.skin === 'board' || s.frame === 'board', items: [
+    { key: 'sheetW', type: 'range', label: '紙板寬', min: 50, max: 150, step: 1, unit: 'cm' },
+    { key: 'sheetL', type: 'range', label: '紙板長', min: 80, max: 250, step: 1, unit: 'cm' },
+    { key: 'stripes', type: 'check', label: '紅白拐杖糖條紋', showIf: s => s.skin === 'board' },
+    { key: 'skinColor', type: 'color', label: '外皮顏色（沒有條紋時）', showIf: s => s.skin === 'board' && !s.stripes },
+  ]},
+  { title: '裝飾與檢視', items: [
+    { key: 'lights', type: 'check', label: 'LED 燈串' },
+    { key: 'star', type: 'check', label: '頂部星星' },
+    { key: 'tools', type: 'check', label: '工具也算進預算（已經有就取消）' },
+    { key: 'person', type: 'check', label: '顯示 175 cm 人形比例尺' },
+    { key: 'opacity', type: 'range', label: '外皮透明度（看骨架用）', min: 0, max: 1, step: 0.05, unit: '' },
+  ]},
+];
+
+// ───────── 幾何工具 ─────────
+function halfArc(a, b) {
+  let L = 0, px = a, py = 0;
+  for (let i = 1; i <= 400; i++) { const t = Math.PI * i / 400, x = a * Math.cos(t), y = b * Math.sin(t); L += Math.hypot(x - px, y - py); px = x; py = y; }
+  return L;
+}
+function distToEllipse(px, py, a, b) {
+  let m = Infinity;
+  for (let i = 0; i <= 200; i++) { const t = Math.PI / 2 * i / 200; m = Math.min(m, Math.hypot(px - a * Math.cos(t), py - b * Math.sin(t))); }
+  return m;
+}
+// 拱圈正面一段（t0→t1，t=0 在右、t=π 在左），座標以起拱線為 y=0
+function segPoly(g, t0, t1, n = 24) {
+  const pts = [];
+  for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; pts.push([g.ao * Math.cos(t), g.bo * Math.sin(t)]); }
+  for (let i = n; i >= 0; i--) { const t = t0 + (t1 - t0) * i / n; pts.push([g.ai * Math.cos(t), g.bi * Math.sin(t)]); }
+  return pts;
+}
+function orient(pts) { // 轉成弦水平、貼齊原點
+  const a = pts[0], b = pts[(pts.length / 2) - 1];
+  const th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const c = Math.cos(-th), s = Math.sin(-th);
+  let r = pts.map(([x, y]) => [x * c - y * s, x * s + y * c]);
+  const minX = Math.min(...r.map(p => p[0])), minY = Math.min(...r.map(p => p[1]));
+  r = r.map(([x, y]) => [x - minX, y - minY]);
+  const w = Math.max(...r.map(p => p[0])), h = Math.max(...r.map(p => p[1]));
+  if (r.some(p => p[1] > h / 2 + 0.01) && r[0][1] < h / 2) r = r.map(([x, y]) => [x, h - y]); // 拱背朝上
+  return { pts: r, w, h };
+}
+const fits = (w, h, s) => (w <= s.sheetL - 2 && h <= s.sheetW - 2) || (w <= s.sheetW - 2 && h <= s.sheetL - 2);
+function packBars(pieces) { // first-fit decreasing
+  const sorted = [...pieces].sort((a, b) => b.len - a.len), bars = [];
+  for (const p of sorted) {
+    let bar = bars.find(b => b.used + p.len + (b.pieces.length ? KERF : 0) <= STOCK);
+    if (!bar) { bar = { used: 0, pieces: [] }; bars.push(bar); }
+    bar.used += p.len + (bar.pieces.length ? KERF : 0); bar.pieces.push(p);
+  }
+  return bars;
+}
+
+// ───────── 計算（純函式，方案比較也用它） ─────────
+function compute(s) {
+  const warns = [];
+  const W = s.W, H = s.H;
+  let B = s.B, D = s.D;
+  if (s.skin === 'balloon') { // 拱門粗細由氣球決定：4 顆一組的外徑 ≈ 2.4 × 氣球直徑
+    B = Math.round(2.4 * BAL[s.balSize].d);
+    D = Math.min(D, B - 10);
+  }
+  let rise = { semi: W / 2, flat: W * 0.3, tall: W * 0.75 }[s.shape];
+  if (H - rise < 100) { rise = Math.max(10, H - 100); warns.push('拱頂太高，柱子直段不到 100 cm，已自動壓低拱頂。內高加大或改扁拱。'); }
+  const hs = H - rise;
+  const baseH = s.frame === 'wire' ? 28 : 0;
+  const g = { W, B, D, H, rise, hs, baseH, ai: W / 2, bi: rise, ac: W / 2 + B / 2, bc: rise + B / 2, ao: W / 2 + B, bo: rise + B };
+  g.outerW = W + 2 * B; g.totalH = H + B;
+  g.arcI = halfArc(g.ai, g.bi); g.arcC = halfArc(g.ac, g.bc); g.arcO = halfArc(g.ao, g.bo);
+  g.pathLen = 2 * (hs - baseH) + g.arcC;
+  const mats = [];
+  const add = (grp, key, qty) => { if (qty > 0) mats.push({ grp, key, ...P[key], qty }); };
+
+  // 正面拱圈分段（紙板外皮、紙板骨架共用）
+  let N = 1, seg;
+  for (; N <= 16; N++) {
+    seg = [];
+    let ok = true;
+    for (let i = 0; i < N; i++) { const o = orient(segPoly(g, Math.PI * i / N, Math.PI * (i + 1) / N)); seg.push(o); if (!fits(o.w, o.h, s)) ok = false; }
+    if (ok) break;
+  }
+  g.N = N; g.seg = seg;
+  const Lw = s.sheetL - 2, Ww = s.sheetW - 2;
+  const per = (w, h) => Math.max(Math.floor(Lw / w) * Math.floor(Ww / h), Math.floor(Ww / w) * Math.floor(Lw / h), 0);
+  const big = seg.reduce((m, o) => o.w * o.h > m.w * m.h ? o : m, seg[0]);
+  const perA = Math.max(1, per(big.w, big.h));
+
+  // 骨架
+  const fr = {};
+  if (s.frame === 'pvc') {
+    const footL = Math.max(s.footL, D + 20);
+    const k = Math.hypot(g.ac, g.bc);
+    const yr = 1.3, yA = hs + k - g.ac, xTop = k - g.bc, zf = D / 2 - 2;
+    const legC = yA - yr, diagC = Math.SQRT2 * (g.ac + g.bc - k), topC = 2 * xTop;
+    const nL = Math.max(1, Math.round(legC / 60)), nD = diagC > 40 ? 1 : 0, nT = topC > 40 ? Math.max(1, Math.round(topC / 60)) : 0;
+    Object.assign(fr, { footL, k, yr, yA, xTop, zf, nL, nD, nT });
+    const pieces = [];
+    const push = (id, name, c2c, n, count) => { const len = c2c / (n + 1) - 2 * E; for (let i = 0; i < (n + 1) * count; i++) pieces.push({ id, name, len }); };
+    push('L', '腳', legC, nL, 4);
+    push('S', '斜段', diagC, nD, 4);
+    push('T', '頂段', topC, nT, 2);
+    const rungs = (2 * nL + 2 * nD + nT);
+    for (let i = 0; i < rungs; i++) pieces.push({ id: 'R', name: '橫檔', len: 2 * zf - 2 * E });
+    for (let i = 0; i < 4; i++) pieces.push({ id: 'F', name: '腳架端', len: footL / 2 - zf - E });
+    for (let i = 0; i < 2; i++) pieces.push({ id: 'M', name: '腳架中', len: 2 * zf - 2 * E });
+    if (pieces.some(p => p.len < 4)) warns.push('有 PVC 段太短（< 4 cm），接頭會擠在一起。柱寬或內寬加大一點。');
+    fr.pieces = pieces; fr.bars = packBars(pieces);
+    fr.dev = Math.max(distToEllipse(g.ac, k - g.ac, g.ac, g.bc), distToEllipse(xTop, g.bc, g.ac, g.bc));
+    if (fr.dev > B / 2 - 2) warns.push(`骨架轉角離弧線 ${fr.dev.toFixed(1)} cm，會頂出外皮。柱寬加大到 ${Math.ceil(fr.dev * 2 + 4)} cm 以上。`);
+    if (footL < 0.32 * g.totalH) warns.push(`腳架 ${footL} cm 偏短，前後容易倒。建議 ≥ ${Math.ceil(0.32 * g.totalH)} cm，並壓沙包。`);
+    add('骨架', 'pvc4m', fr.bars.length);
+    add('骨架', 'elbow45', 8);
+    add('骨架', 'tee', rungs * 2 + 4);
+    add('骨架', 'cap', 4);
+    add('骨架', 'pvcGlue', 1);
+    add('骨架', 'sandbag', 4);
+  } else if (s.frame === 'board') {
+    const footL = Math.max(s.footL, D + 20);
+    const b = (s.skin === 'balloon' ? Math.min(B, 25) : B) - 2, d = D - 2, legLen = hs; // 氣球版柱芯不用跟氣球一樣粗
+    const unfold = 2 * (b + d) + 3;
+    const halves = unfold <= Ww ? 1 : 2;
+    const lenParts = legLen <= Lw ? 1 : Math.ceil(legLen / (Lw - 10));
+    const tube = { w: halves === 1 ? unfold : b + d + 3, h: lenParts === 1 ? legLen : legLen / lenParts + 10, count: 2 * halves * lenParts, b, d, halves };
+    const nPart = Math.max(2, Math.floor(legLen / 30));
+    const part = { w: b - 0.6, h: d - 0.6, count: 2 * nPart };
+    const nSp = Math.max(3, Math.floor(g.arcC / 20) + 1);
+    const spacer = { w: B - 4, h: D - 3, count: nSp };
+    const foot = { w: B + 20, h: footL, count: 4 };
+    Object.assign(fr, { footL, tube, part, spacer, foot, nPart, nSp, lenParts });
+    const smallArea = part.w * part.h * part.count + spacer.w * spacer.h * spacer.count;
+    fr.sheets = Math.ceil(tube.count / Math.max(1, per(tube.w, tube.h))) + Math.ceil(4 * N / perA)
+      + Math.ceil(foot.count / Math.max(1, per(foot.w, foot.h))) + Math.ceil(smallArea * 1.3 / (Lw * Ww));
+    if (g.totalH > 230) warns.push(`全紙板骨架總高 ${g.totalH.toFixed(0)} cm，超過 230 cm 會晃。柱子上端用繩子綁到牆或家具。`);
+    if (W > 150) warns.push('紙板拱頂跨度超過 150 cm，中間會下垂。拱肋改成 3 層疊黏，或改用 PVC。');
+    if (footL < 0.32 * g.totalH) warns.push(`腳板 ${footL} cm 偏短，前後容易倒。建議 ≥ ${Math.ceil(0.32 * g.totalH)} cm。`);
+    add('骨架', 'boardF', fr.sheets);
+    add('骨架', 'hotglue', Math.ceil(fr.sheets / 3));
+    add('骨架', 'kraftTape', 2);
+    add('骨架', 'bottle', 4);
+  } else {
+    const d = Math.min(B, D) - 2;
+    const circ = Math.PI * d + 10, legLen = hs + 8;
+    const bandW = D - 2, bandLen = g.arcC + 30;
+    const strips = Math.ceil(circ / MESH_W);
+    Object.assign(fr, { d, circ, legLen, bandW, bandLen, strips, bucketR: Math.max(15, d / 2 + 5) });
+    fr.meshLen = 2 * legLen * strips + bandLen * Math.ceil(bandW / MESH_W);
+    if (d < 18) warns.push(`鐵絲網柱直徑只有 ${d.toFixed(0)} cm，容易彎。柱寬和厚度都加到 22 cm 以上。`);
+    if (strips > 1) warns.push('柱子周長超過網寬 90 cm，每根柱要用 2 片網接起來。');
+    add('骨架', 'mesh', Math.ceil(fr.meshLen / 100));
+    add('骨架', 'wire8', Math.ceil((2 * (g.arcC + 80)) / 100));
+    add('骨架', 'tieWire', 1);
+    add('骨架', 'bucket', 2);
+    add('骨架', 'sand', 2);
+  }
+  g.frame = fr;
+
+  // 外皮
+  const sk = { pieces: [] };
+  if (s.skin === 'board') {
+    sk.N = N; sk.seg = seg;
+    const legSkin = hs - baseH;
+    const legParts = legSkin > s.sheetL - 2 ? 2 : 1;
+    sk.legPiece = { w: B, h: legSkin / legParts, count: 4 * legParts };
+    const strip = (len) => { const n = len <= s.sheetL - 2 ? 1 : Math.ceil(len / (s.sheetL - 7)); return { n, len: n > 1 ? len / n + 5 : len }; };
+    sk.soffit = strip(2 * legSkin + g.arcI);
+    sk.extra = strip(2 * legSkin + g.arcO);
+    if (D > s.sheetW - 2) warns.push('厚度比紙板寬還大，內外側長條要拼接。');
+    const faceA = 2 * B * legSkin + Math.PI / 2 * (g.ao * g.bo - g.ai * g.bi);
+    const area = 2 * faceA + D * (sk.soffit.n * sk.soffit.len + sk.extra.n * sk.extra.len);
+    sk.area = area;
+    // 張數：照每張能放幾片來算（不是用面積）
+    const perB = Math.max(1, per(B, sk.legPiece.h));
+    const perC = Math.max(1, per(Math.max(sk.soffit.len, sk.extra.len), Math.min(D, Ww)));
+    sk.sheets = Math.ceil(2 * N / perA) + Math.ceil(sk.legPiece.count / perB) + Math.ceil((sk.soffit.n + sk.extra.n) / perC);
+    add('外皮', 'board', sk.sheets);
+    add('外皮', 'hotglue', Math.ceil(sk.sheets / 4));
+    const visible = area / (79 * 109) * 1.15;
+    if (s.stripes) { add('外皮', 'posterW', Math.ceil(visible)); add('外皮', 'posterR', Math.ceil(visible * 0.5)); }
+    else add('外皮', 'posterC', Math.ceil(visible));
+  } else if (s.skin === 'balloon') {
+    const bal = BAL[s.balSize], pal = PAL[s.palette].cols;
+    sk.bd = bal.d;
+    if (s.balStyle === 'classic') {
+      sk.spacing = bal.d * 0.95;
+      sk.clusters = Math.ceil(g.pathLen / sk.spacing) + 1;
+      sk.main = sk.clusters * 4;
+      sk.byColor = pal.map((_, k) => { let n = 0; for (let i = 0; i < sk.clusters; i++) for (let j = 0; j < 4; j++) if ((i + j) % pal.length === k) n++; return n; });
+    } else {
+      const m = g.pathLen / 100;
+      sk.main = Math.ceil(m * 18); sk.small = Math.ceil(m * 15); sk.large = Math.ceil(m * 2);
+      sk.byColor = pal.map(() => Math.ceil(sk.main / pal.length));
+    }
+    sk.total = sk.byColor.reduce((a, n) => a + n, 0) + (sk.small || 0) + (sk.large || 0);
+    pal.forEach(([name, , metal], k) => mats.push({ grp: '外皮', n: `${bal.n} 乳膠氣球・${name}${metal ? '（金屬色）' : ''} 50 入`, u: '包', p: Math.round(bal.p * (metal ? 1.3 : 1)), qty: Math.ceil(sk.byColor[k] / 50) }));
+    if (s.balStyle === 'classic') add('外皮', 'fishLine', 1);
+    else { add('外皮', 'bal5', Math.ceil(sk.small / 100)); add('外皮', 'bal18', sk.large); add('外皮', 'balStrip', Math.ceil(g.pathLen / 500)); add('外皮', 'glueDots', 1); }
+    warns.push('用空氣灌的乳膠氣球，室內大約撐 1～2 週。活動前 1～2 天再灌。');
+  } else if (s.skin === 'garland') {
+    sk.strands = Math.max(2, Math.ceil(Math.max(B, D) / 12));
+    add('外皮', 'garland', Math.ceil(sk.strands * g.pathLen * 1.1 / 270));
+    add('外皮', 'ornament', Math.max(1, Math.round(g.pathLen / 250)));
+  }
+  g.skin = sk;
+  add(s.skin === 'none' ? '外皮' : '固定', 'zip', 1);
+
+  // 裝飾
+  const lightLen = (s.skin === 'garland' || s.skin === 'balloon') ? g.pathLen * 2.5 : g.pathLen * 2;
+  if (s.lights) add('裝飾', 'lights', Math.ceil(lightLen / 1000));
+  if (s.star) add('裝飾', 'starGold', 1);
+
+  // 工具
+  if (s.tools) {
+    if (s.frame === 'pvc') add('工具', 'cutter', 1);
+    if (s.frame === 'wire') { add('工具', 'pliers', 1); add('工具', 'gloves', 1); }
+    if (s.skin === 'board' || s.frame === 'board') { add('工具', 'glueGun', 1); add('工具', 'knife', 1); }
+    if (s.skin === 'balloon') add('工具', 'pump', 1);
+  }
+
+  // 尺寸檢查
+  if (H < 195) warns.push(`內高 ${H} cm：175 cm 的人頭頂只剩 ${H - 175} cm，建議 ≥ 200。`);
+  if (W < 80) warns.push('內寬 < 80 cm，只能一個人側身過。');
+  if (g.outerW > 80 && g.totalH > 200) warns.push({
+    pvc: '整座過不了一般門（約 80×200）。腳和拱頂的接頭不上膠，拆成「左腳／右腳／拱頂」3 段搬。',
+    wire: '整座過不了一般門（約 80×200）。拱頂鐵絲網從柱子拔出來，拆成 3 段搬。',
+    board: '整座過不了一般門（約 80×200）。拱頂和柱子只用膠帶接，到現場再貼，分 3 段搬。',
+  }[s.frame]);
+
+  const total = mats.reduce((a, m) => a + m.p * m.qty, 0);
+  return { g, mats, total, warns, lightLen };
+}
+
+// ───────── 製作步驟 ─────────
+function stepsFor(s, M) {
+  const g = M.g, out = [];
+  if (s.frame === 'pvc') {
+    out.push(['買材料', '照右側清單買。請五金行把 4 m 管子先截成兩段比較好搬（看裁切圖怎麼截）。', 1]);
+    out.push(['切管子', `照「裁切圖」切 ${g.frame.pieces.length} 段，每段用麥克筆寫代號（L／S／T／R／F／M）。`, 1.5]);
+    out.push(['組前框、後框', '每片框：腳 → 45° 彎頭 → 斜段 → 頂段 → 斜段 → 45° 彎頭 → 腳，三通的分岔口朝向另一片框。', 1]);
+    out.push(['接起來', `用 ${2 * g.frame.nL + 2 * g.frame.nD + g.frame.nT} 根橫檔把前後框接成梯子；腳底插進腳架三通，兩端套管帽。`, 0.5]);
+    out.push(['上膠', '只在同一段裡的接頭上 PVC 膠。腳和 45° 彎頭之間不上膠，之後才能拆成 3 段搬。', 0.5]);
+  } else if (s.frame === 'board') {
+    const f = g.frame;
+    out.push(['收紙板', `準備 ${f.sheets} 張雙層（BC 楞）大紙板。家電、家具的大紙箱最好用，不要用受潮或折過的。`, 1]);
+    out.push(['切骨架零件', '照「裁切圖」的紙板骨架零件切，每片寫上代號（K／P／G／Q／U）。', 2]);
+    out.push(['折柱芯', `P 沿虛線壓折，折成 ${f.tube.b} × ${f.tube.d} cm 的方管，黏合舌上熱熔膠，接縫再包一圈牛皮紙膠帶。每 30 cm 塞一片隔板 Q（每柱 ${f.nPart} 片）並上膠。`, 2]);
+    out.push(['做拱頂', `拱肋 K 每段 2 片疊黏成一層，前後各拼一組。前後拱肋之間每 20 cm 黏一塊隔片 U（共 ${f.nSp} 片），變成空心的拱。`, 2]);
+    out.push(['底座', '每根柱底黏 2 層腳板 G（十字交疊更穩），柱芯底部放 2 瓶 2 L 水壓重。', 0.5]);
+    out.push(['接拱頂', '拱頂底端對齊柱芯頂端，用牛皮紙膠帶十字貼牢，兩側各補一片剩料當夾板。要搬就先不接，到現場再貼。', 0.5]);
+  } else {
+    out.push(['買材料', '照右側清單買。鐵絲網剪口很利，全程戴手套。', 1]);
+    out.push(['捲柱子', `剪 2 片 ${g.frame.circ.toFixed(0)} × ${g.frame.legLen.toFixed(0)} cm 的網，捲成直徑 ${g.frame.d.toFixed(0)} cm 的圓筒，重疊處每 10 cm 用綁線綁一圈。`, 1.5]);
+    out.push(['立柱子', '圓筒插進水桶，倒沙填到 8 分滿，用水平尺確認直立。', 0.5]);
+    out.push(['做拱頂', `剪一條 ${g.frame.bandW.toFixed(0)} × ${g.frame.bandLen.toFixed(0)} cm 的網，前後邊各綁一根 #8 粗鐵線，彎成拱形；兩端各留 40 cm 鐵線插進柱子裡綁牢。`, 1.5]);
+  }
+  if (s.skin === 'board') {
+    out.push(['切紙板', `照裁切圖切：正面拱圈 ${g.skin.N} 段 × 2 面、腳面板 ${g.skin.legPiece.count} 片、內側條 ${g.skin.soffit.n} 段、外側條 ${g.skin.extra.n} 段。長條的楞紋要橫的，才彎得動。`, 2]);
+    out.push(['貼外皮', '先貼正面和背面（熱熔膠＋束帶綁在骨架上），再把內側條、外側條沿弧線彎過去貼上。', 2]);
+    out.push([s.stripes ? '貼條紋' : '上色', s.stripes ? '整片先包白色海報紙，再把紅色海報紙剪成 8 cm 寬斜條，每隔 8 cm 貼一條。' : '外皮包上海報紙或噴漆。', 2]);
+  } else if (s.skin === 'balloon') {
+    const sk = g.skin;
+    out.push(['做量規', `紙板挖一個直徑 ${sk.bd} cm 的洞（裁切圖有 1:1 的圓）。`, 0.2]);
+    out.push(['灌氣球', `用打氣機灌 ${sk.total} 顆，每顆灌到剛好穿過量規就停，不要灌太飽，比較不會破。`, Math.round(sk.total * 0.6 / 60 * 2) / 2 || 0.5]);
+    if (s.balStyle === 'classic') {
+      out.push(['綁成 4 顆一組', `兩顆綁成一對，兩對交叉扭在一起，變成 4 顆一組，共 ${sk.clusters} 組。顏色照裁切圖的順序放。`, Math.round(sk.clusters * 1.5 / 60 * 2) / 2 || 0.5]);
+      out.push(['套上骨架', '從一邊柱腳開始，把每組套到骨架上扭緊；下一組轉 45°，顏色就會排成螺旋。組跟組之間要擠緊，不要露出骨架。', 1.5]);
+    } else {
+      out.push(['串鏈帶', '12 吋氣球的綁口塞進氣球鏈帶的孔，兩兩一組錯開，顏色隨機但不要同色連在一起。', 1.5]);
+      out.push(['綁上骨架、補縫', `鏈帶用束帶綁在骨架上；18 吋大氣球（${sk.large} 顆）放在拱頂和柱腳，再用膠點把 5 吋小氣球塞進縫隙。`, 1]);
+    }
+  } else if (s.skin === 'garland') {
+    out.push(['纏松枝', `松枝條 ${g.skin.strands} 股並排，用束帶每 20 cm 綁一次，從一邊柱腳纏到另一邊。`, 2]);
+    out.push(['掛聖誕球', '聖誕球用綁線掛在松枝上，間隔 30～40 cm，左右對稱。', 0.5]);
+  }
+  if (s.lights) out.push(['掛燈串', `約 ${(M.lightLen / 100).toFixed(0)} m，${s.skin === 'garland' ? '螺旋纏進松枝裡' : s.skin === 'balloon' ? '最後在氣球外面螺旋纏一圈，選電池式的冷光燈泡' : '沿正面內外兩條邊走'}，電池盒藏在柱腳。`, 0.5]);
+  if (s.star) out.push(['裝星星', '剩下的紙板剪一顆直徑 36 cm 的星星，包金色紙，用束帶固定在拱頂正中。', 0.5]);
+  out.push(['擺放', {
+    pvc: '移到定位，腳架兩端各壓一包沙包。人走過去試一次，確認不晃。',
+    wire: '移到定位，水桶外面可以包紅色包裝紙當禮物盒。人走過去試一次。',
+    board: '移到定位（只能放室內、地面要乾）。腳板上可再壓書或沙包；高過 230 cm 就用繩子把柱頂綁到牆或家具。人走過去試一次。',
+  }[s.frame], 0.5]);
+  return out;
+}
+
+// ───────── 控制面板 ─────────
+const ctrlRoot = document.getElementById('controls');
+const syncers = [];
+for (const sec of SECTIONS) {
+  const el = document.createElement('div'); el.className = 'sec';
+  el.innerHTML = `<h2>${sec.title}</h2>`;
+  if (sec.showIf) syncers.push(() => { el.hidden = !sec.showIf(S); });
+  for (const it of sec.items) {
+    const row = document.createElement('div'); row.className = 'row';
+    if (it.type === 'range') {
+      row.innerHTML = `<label class="l">${it.label}</label><div class="rng">
+        <input type="range" min="${it.min}" max="${it.max}" step="${it.step}">
+        <input type="number" min="${it.min}" max="${it.max}" step="${it.step}"><span class="u">${it.unit}</span></div>`;
+      const [r, n] = row.querySelectorAll('input');
+      const set = v => { v = Number(v); if (!isFinite(v)) return; S[it.key] = Math.min(it.max, Math.max(it.min, v)); update(); };
+      r.addEventListener('input', () => set(r.value));
+      n.addEventListener('change', () => set(n.value));
+      syncers.push(() => { r.value = S[it.key]; n.value = S[it.key]; });
+    } else if (it.type === 'seg') {
+      row.innerHTML = `<label class="l">${it.label}</label><div class="seg">${it.options.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join('')}</div>`;
+      row.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { S[it.key] = b.dataset.v; update(); }));
+      syncers.push(() => row.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === S[it.key])));
+    } else if (it.type === 'color') {
+      row.innerHTML = `<div class="clr"><span>${it.label}</span><input type="color"></div>`;
+      const c = row.querySelector('input');
+      c.addEventListener('input', () => { S[it.key] = c.value; update(); });
+      syncers.push(() => { c.value = S[it.key]; });
+    } else if (it.type === 'check') {
+      row.innerHTML = `<label class="chk"><input type="checkbox">${it.label}</label>`;
+      const c = row.querySelector('input');
+      c.addEventListener('change', () => { S[it.key] = c.checked; update(); });
+      syncers.push(() => { c.checked = !!S[it.key]; });
+    }
+    if (it.showIf) syncers.push(() => { row.hidden = !it.showIf(S); });
+    el.appendChild(row);
+  }
+  ctrlRoot.appendChild(el);
+}
+
+// ───────── 3D ─────────
+const view3d = document.getElementById('view3d');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+view3d.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#0b2a4a');
+const camera = new THREE.PerspectiveCamera(40, 1, 1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xdfefff, 0x0b2a4a, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(200, 400, 300); scene.add(sun);
+const grid = new THREE.GridHelper(600, 30, 0x4a6b90, 0x1d4166); scene.add(grid);
+let group = new THREE.Group(); scene.add(group);
+
+function resetCam() {
+  const M = compute(S);
+  camera.position.set(M.g.outerW * 0.9 + 120, M.g.totalH * 0.75, M.g.totalH * 1.45 + 100);
+  controls.target.set(0, M.g.totalH / 2, 0); controls.update();
+}
+function resize() {
+  const r = view3d.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  renderer.domElement.style.width = r.width + 'px'; renderer.domElement.style.height = r.height + 'px';
+  camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view3d);
+
+const UP = new THREE.Vector3(0, 1, 0);
+function cyl(a, b, r, mat, seg = 10) {
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, seg), mat);
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(UP, d.normalize());
+  return m;
+}
+function samplePath(g, spacing) { // 沿中心線等距取點，附切線方向
+  const dense = centerPath(g, 1), out = [];
+  let acc = 0, next = 0;
+  for (let i = 1; i < dense.length; i++) {
+    const a = dense[i - 1], b = dense[i], L = a.distanceTo(b);
+    if (L === 0) continue;
+    const tan = b.clone().sub(a).normalize();
+    while (next <= acc + L) { out.push({ p: a.clone().lerp(b, (next - acc) / L), tan }); next += spacing; }
+    acc += L;
+  }
+  return out;
+}
+function centerPath(g, step = 5) { // 中心線：左腳往上 → 拱 → 右腳往下
+  const pts = [];
+  for (let y = g.baseH; y < g.hs; y += step) pts.push(new THREE.Vector3(-g.ac, y, 0));
+  const n = Math.ceil(g.arcC / step);
+  for (let i = 0; i <= n; i++) { const t = Math.PI - Math.PI * i / n; pts.push(new THREE.Vector3(g.ac * Math.cos(t), g.hs + g.bc * Math.sin(t), 0)); }
+  for (let y = g.hs - step; y >= g.baseH; y -= step) pts.push(new THREE.Vector3(g.ac, y, 0));
+  return pts;
+}
+let stripeTex = null;
+function getStripeTex() {
+  if (stripeTex) return stripeTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#f6f3ee'; x.fillRect(0, 0, 128, 128);
+  x.fillStyle = '#c0392b';
+  for (let i = -128; i < 256; i += 64) { x.beginPath(); x.moveTo(i, 0); x.lineTo(i + 32, 0); x.lineTo(i + 32 + 128, 128); x.lineTo(i + 128, 128); x.closePath(); x.fill(); }
+  stripeTex = new THREE.CanvasTexture(c);
+  stripeTex.wrapS = stripeTex.wrapT = THREE.RepeatWrapping;
+  stripeTex.repeat.set(1 / 32, 1 / 32);
+  stripeTex.colorSpace = THREE.SRGBColorSpace;
+  return stripeTex;
+}
+function dispose(obj) { obj.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); }); }
+
+function build(M) {
+  scene.remove(group); dispose(group);
+  group = new THREE.Group(); scene.add(group);
+  const g = M.g, fr = g.frame;
+  const op = S.opacity, transparent = op < 1;
+
+  // 骨架
+  if (S.frame === 'pvc') {
+    const pm = new THREE.MeshStandardMaterial({ color: 0xe9eef3, roughness: .5 });
+    const fm = new THREE.MeshStandardMaterial({ color: 0xc9d3dd, roughness: .5 });
+    const r = 1.3;
+    const teePos = [];
+    for (const z of [-fr.zf, fr.zf]) {
+      const v = [[-g.ac, fr.yr], [-g.ac, fr.yA], [-fr.xTop, g.hs + g.bc], [fr.xTop, g.hs + g.bc], [g.ac, fr.yA], [g.ac, fr.yr]].map(([x, y]) => new THREE.Vector3(x, y, z));
+      for (let i = 0; i < v.length - 1; i++) group.add(cyl(v[i], v[i + 1], r, pm));
+      for (let i = 1; i < 5; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(r * 1.45, 10, 8), fm); s.position.copy(v[i]); group.add(s); }
+      if (z < 0) {
+        const seg = (a, b, n) => { for (let i = 1; i <= n; i++) teePos.push(new THREE.Vector3().lerpVectors(a, b, i / (n + 1))); };
+        seg(v[0], v[1], fr.nL); seg(v[1], v[2], fr.nD); seg(v[2], v[3], fr.nT); seg(v[3], v[4], fr.nD); seg(v[4], v[5], fr.nL);
+      }
+    }
+    for (const p of teePos) {
+      const a = p.clone().setZ(-fr.zf), b = p.clone().setZ(fr.zf);
+      group.add(cyl(a, b, r, pm));
+      for (const q of [a, b]) { const t = new THREE.Mesh(new THREE.BoxGeometry(r * 3, r * 3, r * 3), fm); t.position.copy(q); group.add(t); }
+    }
+    const bagM = new THREE.MeshStandardMaterial({ color: 0xb59a6a, roughness: 1 });
+    for (const x of [-g.ac, g.ac]) {
+      group.add(cyl(new THREE.Vector3(x, fr.yr, -fr.footL / 2), new THREE.Vector3(x, fr.yr, fr.footL / 2), r, pm));
+      for (const z of [-fr.footL / 2 + 8, fr.footL / 2 - 8]) {
+        const bag = new THREE.Mesh(new THREE.BoxGeometry(22, 7, 14), bagM); bag.position.set(x, 3.5 + 1.3, z); group.add(bag);
+      }
+    }
+  } else if (S.frame === 'board') {
+    const km = new THREE.MeshStandardMaterial({ color: 0xc79a62, roughness: .95 });
+    const km2 = new THREE.MeshStandardMaterial({ color: 0xa97f4d, roughness: .95 });
+    for (const x of [-g.ac, g.ac]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(fr.tube.b, g.hs, fr.tube.d), km);
+      leg.position.set(x, g.hs / 2, 0); group.add(leg);
+      const ft = new THREE.Mesh(new THREE.BoxGeometry(fr.foot.w, 1.4, fr.footL), km2);
+      ft.position.set(x, 0.7, 0); group.add(ft);
+    }
+    // 拱肋（前後各一組，2 層疊黏）
+    const rib = new THREE.Shape(), n = 64;
+    for (let i = 0; i <= n; i++) { const t = Math.PI * i / n; const x = (g.ao - 1) * Math.cos(t), y = g.hs + (g.bo - 1) * Math.sin(t); i ? rib.lineTo(x, y) : rib.moveTo(x, y); }
+    for (let i = n; i >= 0; i--) { const t = Math.PI * i / n; rib.lineTo((g.ai + 1) * Math.cos(t), g.hs + (g.bi + 1) * Math.sin(t)); }
+    const ribGeo = new THREE.ExtrudeGeometry(rib, { depth: 1.4, bevelEnabled: false, curveSegments: 1 });
+    for (const z of [-(g.D / 2 - 0.5) , g.D / 2 - 0.5 - 1.4]) { const m = new THREE.Mesh(ribGeo, km); m.position.z = z; group.add(m); }
+    // 拱內隔片
+    for (let i = 0; i < fr.nSp; i++) {
+      const t = Math.PI * (i + 0.5) / fr.nSp;
+      const x = g.ac * Math.cos(t), y = g.hs + g.bc * Math.sin(t);
+      const nrm = Math.atan2(g.ac * Math.sin(t), g.bc * Math.cos(t));
+      const sp = new THREE.Mesh(new THREE.BoxGeometry(fr.spacer.w, 0.7, fr.spacer.h), km2);
+      sp.position.set(x, y, 0); sp.rotation.z = nrm; group.add(sp);
+    }
+  } else {
+    const wm = new THREE.LineBasicMaterial({ color: 0xaab7c4 });
+    const pts = [];
+    const r = fr.d / 2;
+    for (const x of [-g.ac, g.ac]) {
+      const nC = Math.max(12, Math.round(Math.PI * fr.d / 5));
+      for (let i = 0; i < nC; i++) { const a = 2 * Math.PI * i / nC; pts.push(x + r * Math.cos(a), 2, r * Math.sin(a), x + r * Math.cos(a), g.hs + 8, r * Math.sin(a)); }
+      for (let y = 2; y <= g.hs + 8; y += 5) for (let i = 0; i < nC; i++) {
+        const a0 = 2 * Math.PI * i / nC, a1 = 2 * Math.PI * (i + 1) / nC;
+        pts.push(x + r * Math.cos(a0), y, r * Math.sin(a0), x + r * Math.cos(a1), y, r * Math.sin(a1));
+      }
+    }
+    const n = Math.round(g.arcC / 5), hw = fr.bandW / 2;
+    const P = i => { const t = Math.PI * i / n; return [g.ac * Math.cos(t), g.hs + g.bc * Math.sin(t)]; };
+    for (let i = 0; i <= n; i++) { const [x, y] = P(i); pts.push(x, y, -hw, x, y, hw); }
+    for (let z = -hw; z <= hw + 0.01; z += 5) for (let i = 0; i < n; i++) { const [x0, y0] = P(i), [x1, y1] = P(i + 1); pts.push(x0, y0, z, x1, y1, z); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    group.add(new THREE.LineSegments(geo, wm));
+    const thick = new THREE.MeshStandardMaterial({ color: 0x8796a5, metalness: .6, roughness: .4 });
+    for (const z of [-hw, hw]) {
+      const curve = new THREE.CatmullRomCurve3(Array.from({ length: n + 1 }, (_, i) => { const [x, y] = P(i); return new THREE.Vector3(x, y, z); }));
+      group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, n, 0.4, 6), thick));
+    }
+    const bm = new THREE.MeshStandardMaterial({ color: 0xb3262e, roughness: .6, side: THREE.DoubleSide });
+    for (const x of [-g.ac, g.ac]) {
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(fr.bucketR, fr.bucketR * 0.85, 28, 28, 1, true), bm);
+      b.position.set(x, 14, 0); group.add(b);
+      const sand = new THREE.Mesh(new THREE.CircleGeometry(fr.bucketR - 0.5, 28), new THREE.MeshStandardMaterial({ color: 0xc9b48a }));
+      sand.rotation.x = -Math.PI / 2; sand.position.set(x, 22, 0); group.add(sand);
+    }
+  }
+
+  // 外皮
+  if (S.skin === 'board' && op > 0) {
+    const sh = new THREE.Shape();
+    sh.moveTo(-g.ao, g.baseH); sh.lineTo(-g.ao, g.hs);
+    const n = 64;
+    for (let i = 0; i <= n; i++) { const t = Math.PI - Math.PI * i / n; sh.lineTo(g.ao * Math.cos(t), g.hs + g.bo * Math.sin(t)); }
+    sh.lineTo(g.ao, g.baseH); sh.lineTo(g.ai, g.baseH); sh.lineTo(g.ai, g.hs);
+    for (let i = 0; i <= n; i++) { const t = Math.PI * i / n; sh.lineTo(g.ai * Math.cos(t), g.hs + g.bi * Math.sin(t)); }
+    sh.lineTo(-g.ai, g.baseH); sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: g.D, bevelEnabled: false, curveSegments: 1 });
+    geo.translate(0, 0, -g.D / 2);
+    const face = S.stripes
+      ? new THREE.MeshStandardMaterial({ map: getStripeTex(), roughness: .85, transparent, opacity: op })
+      : new THREE.MeshStandardMaterial({ color: S.skinColor, roughness: .85, transparent, opacity: op });
+    const side = new THREE.MeshStandardMaterial({ color: S.stripes ? 0xf6f3ee : S.skinColor, roughness: .9, transparent, opacity: op });
+    const m = new THREE.Mesh(geo, [face, side]);
+    if (transparent) m.renderOrder = 2, face.depthWrite = side.depthWrite = false;
+    group.add(m);
+  } else if (S.skin === 'balloon' && op > 0) {
+    const sk = g.skin, pal = PAL[S.palette].cols;
+    const mats = pal.map(([, c, metal]) => new THREE.MeshPhysicalMaterial({ color: c, roughness: metal ? .22 : .35, metalness: metal ? .3 : 0, emissive: metal ? c : 0x000000, emissiveIntensity: metal ? .18 : 0, clearcoat: 1, clearcoatRoughness: .25, transparent, opacity: op }));
+    const geo = new THREE.SphereGeometry(1, 22, 16);
+    const Z = new THREE.Vector3(0, 0, 1);
+    const balloon = (pos, dir, r, mat) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.copy(pos); m.scale.set(r, r * 1.12, r);
+      m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
+      group.add(m);
+    };
+    const r = sk.bd / 2;
+    if (S.balStyle === 'classic') {
+      samplePath(g, sk.spacing).forEach(({ p, tan }, i) => {
+        const N = new THREE.Vector3(-tan.y, tan.x, 0);
+        for (let j = 0; j < 4; j++) {
+          const a = i * Math.PI / 4 + j * Math.PI / 2;
+          const dir = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a));
+          balloon(p.clone().addScaledVector(dir, 0.68 * sk.bd), dir, r, mats[(i + j) % pal.length]);
+        }
+      });
+    } else {
+      let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const R = g.B / 2;
+      samplePath(g, 100 / 18 * 2).forEach(({ p, tan }, i) => {
+        const N = new THREE.Vector3(-tan.y, tan.x, 0);
+        for (let j = 0; j < 2; j++) {
+          const big = i % 9 === 0 && j === 0, rr = big ? 22 : r * (0.85 + rnd() * 0.25);
+          const a = rnd() * Math.PI * 2;
+          const dir = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a));
+          balloon(p.clone().addScaledVector(dir, Math.max(0, R - rr) * (0.7 + 0.3 * rnd())).addScaledVector(tan, (rnd() - .5) * 6), dir, rr, mats[Math.floor(rnd() * pal.length)]);
+        }
+        if (i % 2 === 0) { // 5 吋小氣球填縫
+          const a = rnd() * Math.PI * 2;
+          const dir = N.clone().multiplyScalar(Math.cos(a)).addScaledVector(Z, Math.sin(a));
+          balloon(p.clone().addScaledVector(dir, R - 5), dir, 6, mats[Math.floor(rnd() * pal.length)]);
+        }
+      });
+    }
+  } else if (S.skin === 'garland' && op > 0) {
+    const path = centerPath(g, 4);
+    const greens = [0x1f5b33, 0x2a7040, 0x174a29, 0x2f7d47].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true, transparent, opacity: op }));
+    const R = Math.max(g.B, g.D) / 2;
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const ico = new THREE.IcosahedronGeometry(1, 0);
+    for (let i = 0; i < path.length; i++) {
+      for (let j = 0; j < 3; j++) {
+        const m = new THREE.Mesh(ico, greens[(i + j) % 4]);
+        const s = R * (0.45 + rnd() * 0.35);
+        m.scale.setScalar(s);
+        m.position.copy(path[i]).add(new THREE.Vector3((rnd() - .5) * R * .8, (rnd() - .5) * R * .8, (rnd() - .5) * R * 1.1));
+        m.rotation.set(rnd() * 6, rnd() * 6, rnd() * 6);
+        group.add(m);
+      }
+    }
+    const om = [0xc0392b, 0xf2c14e, 0xe8f1fb].map(c => new THREE.MeshStandardMaterial({ color: c, metalness: .5, roughness: .25 }));
+    for (let i = 6; i < path.length; i += 9) {
+      const b = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 10), om[i % 3]);
+      b.position.copy(path[i]).add(new THREE.Vector3(0, -2, R * 0.95)); group.add(b);
+    }
+  }
+
+  // 燈串
+  if (S.lights) {
+    const cols = [0xffd166, 0xff6b6b, 0x8fd3a8, 0x7fb8ea].map(c => new THREE.MeshBasicMaterial({ color: c }));
+    const bulb = new THREE.SphereGeometry(1.4, 8, 6);
+    const path = centerPath(g, 10);
+    path.forEach((p, i) => {
+      const add = (q) => { const b = new THREE.Mesh(bulb, cols[i % 4]); b.position.copy(q); group.add(b); };
+      if (S.skin === 'board') {
+        const k = (g.ao - g.ac - 3) / (g.ac || 1);
+        const nrm = new THREE.Vector3(p.x, p.y > g.hs ? (p.y - g.hs) * g.ac / g.bc : 0, 0).normalize();
+        add(p.clone().addScaledVector(nrm, g.B / 2 - 3).setZ(g.D / 2 + 1.5));
+        add(p.clone().addScaledVector(nrm, -(g.B / 2 - 3)).setZ(g.D / 2 + 1.5));
+      } else if (S.skin === 'garland' || S.skin === 'balloon') {
+        const R = S.skin === 'balloon' ? g.B / 2 - 4 : Math.max(g.B, g.D) / 2 + 1, phi = i * 0.9;
+        const nrm = new THREE.Vector3(p.x, p.y > g.hs ? (p.y - g.hs) * g.ac / g.bc : 0, 0).normalize();
+        add(p.clone().addScaledVector(nrm, R * Math.cos(phi)).add(new THREE.Vector3(0, 0, R * Math.sin(phi))));
+      } else {
+        add(p.clone().setZ(g.D / 2));
+      }
+    });
+  }
+
+  // 星星
+  if (S.star) {
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 8 : 18, a = Math.PI / 2 + Math.PI * i / 5; const x = r * Math.cos(a), y = r * Math.sin(a); i ? sh.lineTo(x, y) : sh.moveTo(x, y); }
+    const st = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 3, bevelEnabled: true, bevelSize: 1, bevelThickness: 1, bevelSegments: 1 }),
+      new THREE.MeshStandardMaterial({ color: 0xf2c14e, metalness: .7, roughness: .3, emissive: 0x5a4210 }));
+    st.position.set(0, g.totalH + 16, -1.5); group.add(st);
+  }
+
+  // 人形比例尺 175 cm
+  if (S.person) {
+    const hm = new THREE.MeshStandardMaterial({ color: 0x7fb8ea, transparent: true, opacity: .55, roughness: .8 });
+    const man = new THREE.Group();
+    man.add(cyl(new THREE.Vector3(-8, 0, 0), new THREE.Vector3(-7, 82, 0), 5.5, hm));
+    man.add(cyl(new THREE.Vector3(8, 0, 0), new THREE.Vector3(7, 82, 0), 5.5, hm));
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(15, 42, 4, 12), hm); torso.position.y = 110; torso.scale.z = 0.6; man.add(torso);
+    man.add(cyl(new THREE.Vector3(-20, 140, 0), new THREE.Vector3(-24, 82, 0), 4, hm));
+    man.add(cyl(new THREE.Vector3(20, 140, 0), new THREE.Vector3(24, 82, 0), 4, hm));
+    const head = new THREE.Mesh(new THREE.SphereGeometry(11, 16, 12), hm); head.position.y = 164; man.add(head);
+    group.add(man);
+  }
+}
+
+// ───────── 裁切圖 SVG ─────────
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function flatSvg(M) {
+  const g = M.g, fr = g.frame, sk = g.skin, out = [];
+  let y = 0, maxW = 420;
+  const title = (t, sub) => { out.push(`<text x="0" y="${y + 9}" font-size="9" fill="#e8f1fb" font-weight="700">${esc(t)}</text>`); if (sub) out.push(`<text x="0" y="${y + 19}" font-size="5.5" fill="#9fb3c8">${esc(sub)}</text>`); y += sub ? 28 : 18; };
+  const COL = { L: '#7fb8ea', S: '#8fd3a8', T: '#f2c14e', R: '#e8a0a0', F: '#c9a0e8', M: '#c9a0e8' };
+  // 紙板零件排一排畫出來；folds＝壓折線位置（沿寬度），score＝每 10 cm 壓線方便彎
+  const drawItems = (items) => {
+    let x = 0, rowH = 0;
+    for (const it of items) {
+      const w = it.kind === 'poly' ? it.o.w : it.w, h = it.kind === 'poly' ? it.o.h : it.h;
+      const lab = `${it.lab} · ${w.toFixed(1)}×${h.toFixed(1)}`;
+      const labW = [...lab].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 5 : 2.8), 0);
+      const pad = Math.max(0, (labW - w) / 2);
+      if (x > 0 && x + w + 2 * pad > 400) { x = 0; y += rowH + 14; rowH = 0; }
+      x += pad;
+      if (it.kind === 'poly') {
+        out.push(`<path d="M${it.o.pts.map(p => `${(p[0] + x).toFixed(2)} ${(p[1] + y).toFixed(2)}`).join(' L')} Z" fill="rgba(232,241,251,.05)" stroke="#e8f1fb" stroke-width=".6"/>`);
+      } else {
+        out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(232,241,251,.05)" stroke="#e8f1fb" stroke-width=".6"/>`);
+        if (it.score && w > 40) for (let k = 10; k < w; k += 10) out.push(`<line x1="${x + k}" y1="${y}" x2="${x + k}" y2="${y + h}" stroke="#7fb8ea" stroke-width=".25" stroke-dasharray="1.5 1.5"/>`);
+        for (const f of it.folds || []) out.push(`<line x1="${x + f}" y1="${y}" x2="${x + f}" y2="${y + h}" stroke="#7fb8ea" stroke-width=".5" stroke-dasharray="3 2"/>`);
+      }
+      out.push(`<text x="${x + w / 2}" y="${y + h + 6}" font-size="5" text-anchor="middle" fill="#9fb3c8">${esc(lab)}</text>`);
+      x += w + pad + 12; rowH = Math.max(rowH, h + 4); maxW = Math.max(maxW, x);
+    }
+    y += rowH + 14;
+  };
+
+  if (S.frame === 'pvc') {
+    title(`PVC 6 分管裁切：${fr.bars.length} 支 × 400 cm`, `每段已扣掉接頭吃掉的 ${E} cm／端。代號：L 腳、S 斜段、T 頂段、R 橫檔、F 腳架端、M 腳架中`);
+    fr.bars.forEach((bar, i) => {
+      out.push(`<text x="0" y="${y + 7}" font-size="5.5" fill="#9fb3c8">#${i + 1}</text>`);
+      out.push(`<rect x="14" y="${y}" width="${STOCK}" height="10" fill="none" stroke="#4a6b90" stroke-width=".5"/>`);
+      let x = 14;
+      for (const p of bar.pieces) {
+        out.push(`<rect x="${x}" y="${y}" width="${p.len}" height="10" fill="${COL[p.id]}" fill-opacity=".25" stroke="${COL[p.id]}" stroke-width=".6"/>`);
+        if (p.len > 12) out.push(`<text x="${x + p.len / 2}" y="${y + 6.8}" font-size="4.6" text-anchor="middle" fill="#e8f1fb">${p.id} ${p.len.toFixed(1)}</text>`);
+        x += p.len + KERF;
+      }
+      y += 16;
+    });
+    y += 10;
+  } else if (S.frame === 'board') {
+    const t = fr.tube;
+    title(`紙板骨架零件（雙層 BC 楞，約 ${fr.sheets} 張）`, '虛線＝壓折線。柱芯折成方管；拱肋每片 2 層疊黏，前後各一組。');
+    const folds = t.halves === 1 ? [t.b, t.b + t.d, 2 * t.b + t.d, 2 * t.b + 2 * t.d] : [t.b, t.b + t.d];
+    const items = [];
+    g.seg.forEach((o, i) => items.push({ kind: 'poly', o, lab: `K${i + 1} 拱肋 ×4` }));
+    items.push({ kind: 'rect', w: t.w, h: t.h, folds, lab: `P 柱芯${t.halves > 1 ? '（半邊）' : ''} ×${t.count}` });
+    items.push({ kind: 'rect', w: fr.foot.w, h: fr.foot.h, lab: `G 腳板 ×${fr.foot.count}` });
+    items.push({ kind: 'rect', w: fr.part.w, h: fr.part.h, lab: `Q 柱內隔板 ×${fr.part.count}` });
+    items.push({ kind: 'rect', w: fr.spacer.w, h: fr.spacer.h, lab: `U 拱內隔片 ×${fr.spacer.count}` });
+    drawItems(items);
+  } else {
+    const legs = [], band ={ w: fr.bandLen, h: fr.bandW, lab: `拱頂網 ${fr.bandLen.toFixed(0)}×${fr.bandW.toFixed(0)}` };
+    for (let i = 0; i < 2 * fr.strips; i++) legs.push({ w: fr.legLen, h: Math.min(MESH_W, fr.circ / fr.strips + (fr.strips > 1 ? 5 : 0)), lab: `柱網 ${fr.legLen.toFixed(0)}×${(fr.circ / fr.strips).toFixed(0)}` });
+    const all = [...legs, band], total = all.reduce((a, p) => a + p.w, 0);
+    title(`鐵絲網裁切：寬 90 cm 的網，共約 ${(total / 100).toFixed(1)} m`, '沿網的長度方向依序剪。柱網捲成圓筒，重疊 10 cm 用綁線綁。');
+    const sc = Math.min(1, 400 / total);
+    out.push(`<rect x="0" y="${y}" width="${total * sc}" height="${MESH_W * sc}" fill="none" stroke="#4a6b90" stroke-width=".5" stroke-dasharray="2 2"/>`);
+    let x = 0;
+    for (const p of all) {
+      out.push(`<rect x="${x * sc}" y="${y}" width="${p.w * sc}" height="${p.h * sc}" fill="#aab7c4" fill-opacity=".15" stroke="#e8f1fb" stroke-width=".6"/>`);
+      out.push(`<text x="${(x + p.w / 2) * sc}" y="${y + p.h * sc / 2 + 2}" font-size="5" text-anchor="middle" fill="#e8f1fb">${esc(p.lab)}</text>`);
+      x += p.w;
+    }
+    y += MESH_W * sc + 8;
+    out.push(`<text x="0" y="${y + 5}" font-size="5.5" fill="#9fb3c8">#8 粗鐵線 2 根，每根 ${(g.arcC + 80).toFixed(0)} cm（拱頂前後邊，兩端各留 40 cm 插進柱子）</text>`);
+    y += 18;
+  }
+
+  if (S.skin === 'balloon') {
+    const pal = PAL[S.palette].cols, bd = sk.bd;
+    title(`氣球：${BAL[S.balSize].n}，${BAL_STYLES[S.balStyle]}，共 ${sk.total} 顆`, '左邊的圓是 1:1 量規：在紙板上挖這個大小的洞，氣球剛好穿過就是對的大小。');
+    out.push(`<circle cx="${bd / 2}" cy="${y + bd / 2}" r="${bd / 2}" fill="none" stroke="#e8f1fb" stroke-width=".6" stroke-dasharray="3 2"/>`);
+    out.push(`<text x="${bd / 2}" y="${y + bd / 2 + 2}" font-size="5" text-anchor="middle" fill="#9fb3c8">⌀ ${bd} cm</text>`);
+    let x = bd + 20;
+    pal.forEach(([name, c], k) => {
+      out.push(`<circle cx="${x + 9}" cy="${y + 10}" r="9" fill="${c}" stroke="#e8f1fb" stroke-width=".4"/>`);
+      out.push(`<text x="${x + 9}" y="${y + 28}" font-size="6" text-anchor="middle" fill="#e8f1fb">${esc(name)} × ${sk.byColor[k]}</text>`);
+      x += 42;
+    });
+    if (sk.small) { out.push(`<circle cx="${x + 5}" cy="${y + 10}" r="4" fill="#9fb3c8"/><text x="${x + 5}" y="${y + 28}" font-size="6" text-anchor="middle" fill="#e8f1fb">5 吋 × ${sk.small}</text>`); x += 42; }
+    if (sk.large) { out.push(`<circle cx="${x + 12}" cy="${y + 10}" r="12" fill="none" stroke="#9fb3c8"/><text x="${x + 12}" y="${y + 32}" font-size="6" text-anchor="middle" fill="#e8f1fb">18 吋 × ${sk.large}</text>`); x += 42; }
+    if (S.balStyle === 'classic') out.push(`<text x="${bd + 20}" y="${y + 42}" font-size="5.5" fill="#9fb3c8">共 ${sk.clusters} 組，每組 4 顆，每組間隔約 ${sk.spacing.toFixed(0)} cm，下一組轉 45° 排出螺旋。</text>`);
+    maxW = Math.max(maxW, x);
+    y += Math.max(bd, 46) + 14;
+  }
+  if (S.skin === 'board') {
+    title(`紙板零件（紙板 ${S.sheetW}×${S.sheetL}，約 ${sk.sheets} 張）`, '尺寸 1:1（cm）。前後兩面各一套；長條的楞紋要和長邊垂直，才彎得動。');
+    const items = [];
+    sk.seg.forEach((o, i) => items.push({ kind: 'poly', o, lab: `A${i + 1} 正面拱圈 ×2` }));
+    items.push({ kind: 'rect', w: sk.legPiece.w, h: sk.legPiece.h, lab: `B 腳面板 ×${sk.legPiece.count}` });
+    items.push({ kind: 'rect', w: sk.soffit.len, h: g.D, score: true, lab: `C 內側條 ×${sk.soffit.n}` });
+    items.push({ kind: 'rect', w: sk.extra.len, h: g.D, score: true, lab: `E 外側條 ×${sk.extra.n}` });
+    drawItems(items);
+  }
+  const H = y + 4;
+  return { body: out.join(''), w: maxW, h: H };
+}
+
+// ───────── 更新 ─────────
+const $ = id => document.getElementById(id);
+const fmt = n => n.toLocaleString('zh-TW');
+let lastM = null, lastLook = null;
+function update() {
+  save();
+  syncers.forEach(f => f());
+  const M = compute(S); lastM = M;
+  const g = M.g;
+  build(M);
+  const look = S.skin + S.balSize;
+  if (lastLook && look !== lastLook) resetCam(); // 換外皮時粗細會變，重新取景
+  lastLook = look;
+
+  // 方案比較
+  const rows = [];
+  for (const f of Object.keys(FRAMES)) for (const k of Object.keys(SKINS)) {
+    const t = compute({ ...S, frame: f, skin: k }).total;
+    rows.push(`<tr data-f="${f}" data-k="${k}" class="${f === S.frame && k === S.skin ? 'cur' : ''}"><td>${FRAMES[f]} ＋ ${SKINS[k]}</td><td class="n ${t <= 2000 ? 'in' : 'over'}">NT$${fmt(t)}</td></tr>`);
+  }
+  $('tiers').innerHTML = `<tr><th>組合</th><th class="n">預估</th></tr>` + rows.join('');
+  $('tiers').querySelectorAll('tr[data-f]').forEach(tr => tr.addEventListener('click', () => { S.frame = tr.dataset.f; S.skin = tr.dataset.k; update(); }));
+
+  // 結果
+  const fr = g.frame;
+  const st = [
+    ['外寬 × 總高', `${g.outerW.toFixed(0)} × ${g.totalH.toFixed(0)} cm`],
+    ['可通過開口', `${g.W} × ${g.H} cm`],
+    ['柱子直段／拱高', `${g.hs.toFixed(0)}／${g.rise.toFixed(0)} cm`],
+    ['厚度（前後）', `${g.D} cm`],
+  ];
+  if (S.frame === 'pvc') st.push(['PVC 管', `${fr.bars.length} 支，切 ${fr.pieces.length} 段`], ['腳架長度', `${fr.footL} cm`]);
+  else if (S.frame === 'board') st.push(['紙板骨架', `約 ${fr.sheets} 張`], ['腳板長度', `${fr.footL} cm`]);
+  else st.push(['鐵絲網', `${(fr.meshLen / 100).toFixed(1)} m`], ['柱子直徑', `${fr.d.toFixed(0)} cm`]);
+  if (S.skin === 'board') st.push(['紙板', `約 ${g.skin.sheets} 張`], ['正面拱圈', `分 ${g.skin.N} 段`]);
+  if (S.skin === 'garland') st.push(['松枝', `${g.skin.strands} 股並排`]);
+  if (S.skin === 'balloon') st.push(['氣球', `${g.skin.total} 顆`], ['拱門粗細', `約 ${g.B} cm`]);
+  st.push(['預估總價', `NT$${fmt(M.total)}`]);
+  $('stats').innerHTML = st.map(([a, b]) => `<span>${a}</span><span>${b}</span>`).join('');
+  $('warns').innerHTML = M.warns.length ? M.warns.map(w => `<div class="warn">${esc(w)}</div>`).join('')
+    : `<div class="ok">尺寸 OK：175 cm 的人頭頂還有 ${g.H - 175} cm。</div>`;
+
+  // 材料
+  let html = `<tr><th>項目</th><th class="n">數量</th><th class="n">小計</th></tr>`, grp = '';
+  for (const m of M.mats) {
+    if (m.grp !== grp) { grp = m.grp; html += `<tr class="grp"><td colspan="3">${grp}</td></tr>`; }
+    html += `<tr><td>${esc(m.n)}</td><td class="n">${m.qty} ${m.u}</td><td class="n">${fmt(m.p * m.qty)}</td></tr>`;
+  }
+  html += `<tr class="sum"><td>合計</td><td></td><td class="n ${M.total <= 2000 ? 'in' : 'over'}">NT$${fmt(M.total)}</td></tr>`;
+  $('mats').innerHTML = html;
+
+  // 步驟
+  const steps = stepsFor(S, M);
+  const hrs = steps.reduce((a, s) => a + s[2], 0);
+  $('steps').innerHTML = steps.map(([t, d, h]) => `<li><b>${t}</b> <small>約 ${h} 小時</small><br>${esc(d)}</li>`).join('')
+    + `<li style="list-style:none;margin-left:-20px;color:var(--muted)">合計約 ${hrs} 小時（約 ${Math.ceil(hrs / 4)} 個半天）</li>`;
+
+  // HUD
+  $('hud').innerHTML = `${FRAMES[S.frame]} ＋ ${SKINS[S.skin]}<br>外寬 <b>${g.outerW.toFixed(0)}</b> × 總高 <b>${g.totalH.toFixed(0)}</b> cm ｜ 可通過 ${g.W} × ${g.H} ｜ <b>NT$${fmt(M.total)}</b>`;
+
+  // 裁切圖
+  const f = flatSvg(M);
+  $('flatSvg').innerHTML = `<svg viewBox="-6 -6 ${f.w + 12} ${f.h + 12}" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, 'PingFang TC', sans-serif">${f.body}</svg>`;
+}
+
+// ───────── 事件 ─────────
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  $('view3d').hidden = b.dataset.view !== '3d';
+  $('viewFlat').hidden = b.dataset.view !== 'flat';
+  $('hud').hidden = b.dataset.view !== '3d';
+  if (b.dataset.view === '3d') resize();
+}));
+const download = (name, url) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); };
+$('dlSvg').addEventListener('click', () => {
+  const f = flatSvg(lastM);
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${f.w + 12}cm" height="${f.h + 12}cm" viewBox="-6 -6 ${f.w + 12} ${f.h + 12}" font-family="sans-serif"><rect x="-6" y="-6" width="${f.w + 12}" height="${f.h + 12}" fill="#0b2a4a"/>${f.body}</svg>`;
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  download('拱門裁切圖.svg', url); setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+$('dlPng').addEventListener('click', () => { renderer.render(scene, camera); download('拱門3D.png', renderer.domElement.toDataURL('image/png')); });
+$('resetCam').addEventListener('click', resetCam);
+$('resetAll').addEventListener('click', () => { S = Object.assign({}, DEFAULTS); update(); resetCam(); });
+
+resize();
+update();
+resetCam();
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

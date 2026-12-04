@@ -37,7 +37,7 @@
   h1 { font-size: clamp(28px, 5vw, 40px); font-weight: 600; letter-spacing: .06em; line-height: 1.2; margin: 0 0 10px; }
   header p { margin: 0; max-width: 34em; color: var(--dim); font-size: 16px; }
 
-  .views { display: grid; grid-template-columns: 1fr 1fr; }
+  .views { display: grid; grid-template-columns: 1fr 1fr 1fr; }
   .view { display: flex; flex-direction: column; padding: 24px 28px 28px; color: inherit; text-decoration: none; }
   .view + .view { border-left: 1.5px solid var(--line); }
   .view:focus-visible { outline: 2px solid var(--line); outline-offset: -8px; }
@@ -130,6 +130,25 @@
       <h2>巨型禮物盒</h2>
       <p>三角到八角的大紙盒，分片裁切再組起來。<span class="more">3D 預覽、零件排進原紙板、1:1 刀模與組裝說明書。</span></p>
       <span class="go">設計禮物盒</span>
+    </a>
+    <a class="view" href="拱門/拱門設計器.html">
+      <div class="drawing" aria-hidden="true">
+        <!-- 聖誕拱門正視圖，標示預設外寬 160 cm、總高 245 cm -->
+        <svg viewBox="0 0 300 190" preserveAspectRatio="xMidYMid meet">
+          <path class="o" d="M106 172 L 106 84 A 44 44 0 0 1 194 84 L 194 172"/>
+          <path class="o" d="M120 172 L 120 84 A 30 30 0 0 1 180 84 L 180 172 Z"/>
+          <path class="h" d="M150 26 l 4 9 h 9 l -7 6 l 3 9 l -9 -6 l -9 6 l 3 -9 l -7 -6 h 9 z"/>
+          <path class="d" d="M106 176 L 106 190 M 194 176 L 194 190 M 106 186 L 194 186"/>
+          <path class="d" d="M106 186 l 6 -3 v 6 z M 194 186 l -6 -3 v 6 z"/>
+          <text x="150" y="182" text-anchor="middle">160</text>
+          <path class="d" d="M200 40 L 232 40 M 198 172 L 232 172 M 226 40 L 226 172"/>
+          <path class="d" d="M226 40 l -3 6 h 6 z M 226 172 l -3 -6 h 6 z"/>
+          <text x="232" y="110">245</text>
+        </svg>
+      </div>
+      <h2>聖誕拱門</h2>
+      <p>讓人走過去的氣球拱門，也可以改成紙板或松枝外皮。<span class="more">3D 預覽、裁切圖、12 種預算組合與製作步驟。</span></p>
+      <span class="go">設計拱門</span>
     </a>
   </main>
 
