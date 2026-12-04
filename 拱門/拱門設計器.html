@@ -224,8 +224,8 @@ for (const [k, table] of [['skin', SKINS], ['balStyle', BAL_STYLES], ['balSize',
 // 單價（NT$，粗估）
 const P = {
   tieWire: { n: '#20 綁線（綁橫檔）', u: '捲', p: 50 },
-  bucket:  { n: '水桶 13 L（當底座）', u: '個', p: 60 },
-  sand:    { n: '沙（約 20 kg，裝水桶）', u: '包', p: 60 },
+  flag:    { n: '注水旗座（底盤約 Ø45 cm，灌水或沙）', u: '個', p: 220 },
+  tape:    { n: '電火布（管子塞緊插管用）', u: '捲', p: 20 },
   zip:     { n: '束帶 100 入', u: '包', p: 60 },
   spring:  { n: '鋁塑管彎管彈簧（防折扁）', u: '支', p: 80 },
   pipeCut: { n: '鋁塑管剪刀', u: '把', p: 150 },
@@ -247,7 +247,8 @@ const P = {
   glueGun: { n: '熱熔膠槍', u: '把', p: 150 },
   knife:   { n: '大美工刀', u: '把', p: 60 },
 };
-const BUCKET_H = 28; // 水桶高，柱腳插在裡面
+// 注水旗座：圓形底盤＋中間一支插管，管子插進插管
+const FLAG = { r: 22.5, h: 12, sockR: 2, sockH: 38 }; // 底盤半徑、底盤高、插管半徑、插管頂離地高
 
 const SECTIONS = [
   { title: '骨架與外皮', items: [
@@ -320,7 +321,7 @@ function compute(s) {
   let rise = { semi: W / 2, flat: W * 0.3, tall: W * 0.75 }[s.shape];
   if (H - rise < 100) { rise = Math.max(10, H - 100); warns.push('拱頂太高，柱子直段不到 100 cm，已自動壓低拱頂。內高加大或改扁拱。'); }
   const hs = H - rise;
-  const baseH = BUCKET_H;
+  const baseH = FLAG.h;
   const g = { W, B, D, H, rise, hs, baseH, ai: W / 2, bi: rise, ac: W / 2 + B / 2, bc: rise + B / 2, ao: W / 2 + B, bo: rise + B };
   g.outerW = W + 2 * B; g.totalH = H + B;
   g.arcI = halfArc(g.ai, g.bi); g.arcC = halfArc(g.ac, g.bc); g.arcO = halfArc(g.ao, g.bo);
@@ -342,27 +343,28 @@ function compute(s) {
   const big = seg.reduce((m, o) => o.w * o.h > m.w * m.h ? o : m, seg[0]);
   const perA = Math.max(1, per(big.w, big.h));
 
-  // 骨架：鋁塑管沿中心線彎成拱，兩腳插進裝沙的水桶
+  // 骨架：鋁塑管沿中心線彎成拱，腳插進注水旗座（雙管時旗座插一根立柱，下面兩根橫檔綁在立柱上）
   const fr = {};
   {
     const pipe = PIPES[s.pipe], dbl = s.lines === 'double';
     const zf = dbl ? Math.max(5, D / 2 - 3) : 0;               // 雙管離中心的距離
-    const lineLen = 2 * (hs - 2) + g.arcC;                      // 從桶底到另一個桶底
+    const legBot = dbl ? baseH : 2;                             // 單管插到插管底；雙管踩在底盤上
+    const lineLen = 2 * (hs - legBot) + g.arcC;
     const nLines = dbl ? 2 : 1;
     const nRung = dbl ? Math.max(3, Math.round(lineLen / 50)) : 0;
     const rungLen = 2 * zf + 6;                                 // 兩端各多 3 cm 好綁
-    const meters = Math.ceil((nLines * (lineLen + 10) + nRung * rungLen) / 100);
+    const postLen = dbl ? Math.round(baseH + 75) : 0;          // 立柱：插到插管底，高過下面兩根橫檔
+    const meters = Math.ceil((nLines * (lineLen + 10) + nRung * rungLen + 2 * postLen) / 100);
     const minR = Math.min(g.ac * g.ac / g.bc, g.bc * g.bc / g.ac); // 拱最彎處的半徑
-    const bucketR = Math.max(15, zf + 6);
-    Object.assign(fr, { pipe, dbl, zf, lineLen, nLines, nRung, rungLen, meters, minR, bucketR });
+    Object.assign(fr, { pipe, dbl, zf, legBot, lineLen, nLines, nRung, rungLen, postLen, meters, minR });
     if (minR < 12 * pipe.od) warns.push(`拱最彎的地方半徑只有 ${minR.toFixed(0)} cm，鋁塑管容易折扁。一定要用彎管彈簧，或改成半圓。`);
     if (!dbl && g.totalH > 230) warns.push(`單管總高 ${g.totalH.toFixed(0)} cm 會晃。改成雙管＋橫檔，或拱頂用繩子吊在天花板。`);
     if (s.pipe === '1620' && W > 160) warns.push('內寬超過 160 cm，1620 的拱頂會往下垂。改用 2025。');
-    if (bucketR > 18) warns.push(`雙管間距 ${(2 * zf).toFixed(0)} cm，13 L 水桶放不下兩根腳，要換直徑 ${Math.ceil(bucketR * 2 + 2)} cm 以上的大桶或花盆。`);
+    if (g.totalH > 260) warns.push(`總高 ${g.totalH.toFixed(0)} cm，放戶外風大時旗座改灌沙（比水重），或底盤再壓沙包。`);
     mats.push({ grp: '骨架', n: `鋁塑管 ${pipe.n}`, u: 'm', p: pipe.p, qty: meters });
     if (dbl) add('骨架', 'tieWire', 1);
-    add('骨架', 'bucket', 2);
-    add('骨架', 'sand', 2);
+    add('骨架', 'flag', 2);
+    add('骨架', 'tape', 1);
   }
   g.frame = fr;
 
@@ -431,7 +433,7 @@ function compute(s) {
   // 尺寸檢查
   if (H < 195) warns.push(`內高 ${H} cm：175 cm 的人頭頂只剩 ${H - 175} cm，建議 ≥ 200。`);
   if (W < 80) warns.push('內寬 < 80 cm，只能一個人側身過。');
-  if (g.outerW > 80 && g.totalH > 200) warns.push('整座過不了一般門（約 80×200）。腳從水桶拔出來後，鋁塑管有彈性，可以把兩腳夾窄一點斜著搬過門。');
+  if (g.outerW > 80 && g.totalH > 200) warns.push('整座過不了一般門（約 80×200）。腳從旗座拔出來後，鋁塑管有彈性，可以把兩腳夾窄一點斜著搬過門。');
 
   const total = mats.reduce((a, m) => a + m.p * m.qty, 0);
   return { g, mats, total, warns, lightLen };
@@ -442,11 +444,14 @@ function stepsFor(s, M) {
   const g = M.g, out = [];
   const f = g.frame;
   out.push(['買材料', `水電行買 ${f.meters} m 鋁塑管 ${f.pipe.n}，可以請店家直接剪好長度。`, 0.5]);
-  out.push(['剪管', `主管 ${f.nLines} 根，每根 ${(f.lineLen + 10).toFixed(0)} cm${f.dbl ? `；橫檔 ${f.nRung} 根，每根 ${f.rungLen.toFixed(0)} cm` : ''}。`, 0.5]);
+  out.push(['剪管', `主管 ${f.nLines} 根，每根 ${(f.lineLen + 10).toFixed(0)} cm${f.dbl ? `；橫檔 ${f.nRung} 根，每根 ${f.rungLen.toFixed(0)} cm；立柱 2 根，每根 ${f.postLen} cm` : ''}。`, 0.5]);
   out.push(['地上放樣', '照「裁切圖」的放樣座標，用粉筆在地上畫出拱的中心線。', 0.5]);
   out.push(['彎管', `彎管彈簧塞進管裡，沿粉筆線用手慢慢彎，一次彎一點，不要硬折；彎好再抽出彈簧。${f.dbl ? '兩根要彎成一樣，疊在一起對齊檢查。' : ''}`, 1]);
   if (f.dbl) out.push(['綁橫檔', `兩根主管平放，間隔 ${(2 * f.zf).toFixed(0)} cm，每 ${(f.lineLen / f.nRung).toFixed(0)} cm 用綁線把橫檔十字綁上，再補一條束帶。`, 1]);
-  out.push(['立起來', '兩腳插到水桶底，倒沙填到 8 分滿，用水平尺確認兩邊直立、拱頂置中。', 0.5]);
+  out.push(['裝旗座', '兩個旗座灌滿水（放戶外改灌沙更穩），鎖緊蓋子。插管比鋁塑管粗，管子尾端先纏幾圈電火布，塞進去才不會晃。', 0.3]);
+  out.push(['立起來', f.dbl
+    ? `兩根立柱插進旗座插管到底。把拱抬起來，兩邊的雙管腳踩在旗座底盤上、夾住立柱，最下面兩根橫檔用束帶十字綁在立柱上。用水平尺確認直立、拱頂置中。`
+    : '兩腳插進旗座插管到底，用水平尺確認兩邊直立、拱頂置中。', 0.5]);
   if (s.skin === 'board') {
     out.push(['切紙板', `照裁切圖切：正面拱圈 ${g.skin.N} 段 × 2 面、腳面板 ${g.skin.legPiece.count} 片、內側條 ${g.skin.soffit.n} 段、外側條 ${g.skin.extra.n} 段。長條的楞紋要橫的，才彎得動。`, 2]);
     out.push(['貼外皮', '先貼正面和背面（熱熔膠＋束帶綁在骨架上），再把內側條、外側條沿弧線彎過去貼上。', 2]);
@@ -468,7 +473,7 @@ function stepsFor(s, M) {
   }
   if (s.lights) out.push(['掛燈串', `約 ${(M.lightLen / 100).toFixed(0)} m，${s.skin === 'garland' ? '螺旋纏進松枝裡' : s.skin === 'balloon' ? '最後在氣球外面螺旋纏一圈，選電池式的冷光燈泡' : '沿正面內外兩條邊走'}，電池盒藏在柱腳。`, 0.5]);
   if (s.star) out.push(['裝星星', '剩下的紙板剪一顆直徑 36 cm 的星星，包金色紙，用束帶固定在拱頂正中。', 0.5]);
-  out.push(['擺放', '移到定位，水桶外面可以包紅色包裝紙當禮物盒。人走過去試一次，確認不晃。', 0.5]);
+  out.push(['擺放', '移到定位，旗座底盤可以蓋一塊紅色不織布或假雪毯。人走過去試一次，確認不晃。', 0.5]);
   return out;
 }
 
@@ -600,7 +605,7 @@ function build(M) {
   {
     const pm = new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: .35 });
     const r = fr.pipe.od / 2;
-    const base = [new THREE.Vector3(-g.ac, 2, 0), ...centerPath(g, 4), new THREE.Vector3(g.ac, 2, 0)];
+    const base = [new THREE.Vector3(-g.ac, fr.legBot, 0), ...centerPath(g, 4), new THREE.Vector3(g.ac, fr.legBot, 0)];
     for (const z of fr.dbl ? [-fr.zf, fr.zf] : [0]) {
       const curve = new THREE.CatmullRomCurve3(base.map(p => p.clone().setZ(z)));
       group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 300, r, 10), pm));
@@ -611,12 +616,17 @@ function build(M) {
         group.add(cyl(q.clone().setZ(-fr.zf - 2), q.clone().setZ(fr.zf + 2), r, pm));
       });
     }
-    const bm = new THREE.MeshStandardMaterial({ color: 0xb3262e, roughness: .6, side: THREE.DoubleSide });
+    // 注水旗座：黑色圓底盤（上窄下寬）＋中間插管；雙管時插管裡多一根立柱
+    const bm = new THREE.MeshStandardMaterial({ color: 0x23272d, roughness: .55 });
+    const sm = new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: .4 });
     for (const x of [-g.ac, g.ac]) {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(fr.bucketR, fr.bucketR * 0.85, BUCKET_H, 28, 1, true), bm);
-      b.position.set(x, BUCKET_H / 2, 0); group.add(b);
-      const sand = new THREE.Mesh(new THREE.CircleGeometry(fr.bucketR - 0.5, 28), new THREE.MeshStandardMaterial({ color: 0xc9b48a }));
-      sand.rotation.x = -Math.PI / 2; sand.position.set(x, BUCKET_H - 6, 0); group.add(sand);
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(FLAG.r * 0.72, FLAG.r, FLAG.h, 40), bm);
+      disc.position.set(x, FLAG.h / 2, 0); group.add(disc);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 2, 16), sm); // 注水蓋
+      cap.position.set(x + FLAG.r * 0.45, FLAG.h + 1, 0); group.add(cap);
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(FLAG.sockR + .4, FLAG.sockR + 1.2, FLAG.sockH - FLAG.h, 16), sm);
+      sock.position.set(x, (FLAG.sockH + FLAG.h) / 2, 0); group.add(sock);
+      if (fr.dbl) group.add(cyl(new THREE.Vector3(x, 2, 0), new THREE.Vector3(x, 2 + fr.postLen, 0), r, pm));
     }
   }
 
@@ -776,8 +786,8 @@ function flatSvg(M) {
   };
 
   {
-    title(`鋁塑管 ${fr.pipe.n}：共 ${fr.meters} m`, `主管 ${fr.nLines} 根 × ${(fr.lineLen + 10).toFixed(0)} cm${fr.dbl ? `、橫檔 ${fr.nRung} 根 × ${fr.rungLen.toFixed(0)} cm` : ''}（已含 10 cm 餘量，插進水桶的部分也算在內）`);
-    const bars = [...Array(fr.nLines)].map(() => ({ len: fr.lineLen + 10, lab: '主管' })).concat([...Array(fr.nRung)].map(() => ({ len: fr.rungLen, lab: '橫' })));
+    title(`鋁塑管 ${fr.pipe.n}：共 ${fr.meters} m`, `主管 ${fr.nLines} 根 × ${(fr.lineLen + 10).toFixed(0)} cm${fr.dbl ? `、橫檔 ${fr.nRung} 根 × ${fr.rungLen.toFixed(0)} cm` : ''}${fr.dbl ? `、立柱 2 根 × ${fr.postLen} cm` : ''}（已含 10 cm 餘量，插進旗座的部分也算在內）`);
+    const bars = [...Array(fr.nLines)].map(() => ({ len: fr.lineLen + 10, lab: '主管' })).concat([...Array(fr.nRung)].map(() => ({ len: fr.rungLen, lab: '橫' }))).concat(fr.dbl ? [{ len: fr.postLen, lab: '立柱' }, { len: fr.postLen, lab: '立柱' }] : []);
     const sc = Math.min(1, 400 / (fr.lineLen + 10));
     let x = 0;
     bars.forEach(b => {
